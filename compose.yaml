@@ -1,0 +1,10 @@
+# Gốc compose của nhóm. Chỉ include 4 file trong compose/ (hợp đồng chung, xem docs/TEAM-WORKFLOW.md).
+# Mạng và volume dùng chung khai báo trong compose/core.yaml; Compose gộp các file include
+# thành một model nên data/agents/observability dùng được tên mạng đó (khai báo `external: false` không cần).
+name: vin-day28
+
+include:
+  - compose/core.yaml
+  - compose/data.yaml
+  - compose/agents.yaml
+  - compose/observability.yaml

@@ -1,0 +1,9 @@
+# Platform sở hữu: mạng dùng chung + MinIO (CP1). Các file khác chỉ THAM CHIẾU tên mạng dưới đây.
+networks:
+  core-net: {}
+  agents-net: {}
+  obs-net: {}
+  sandbox-net:
+    internal: true # chỉ sandbox-runner, không có đường ra Internet
+  models:
+    internal: true # chỉ litellm <-> vllm-embedding
