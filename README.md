@@ -28,6 +28,18 @@ make stop                   # dừng, giữ dữ liệu
 Tùy chọn: `make pull` kéo trước image; `make verify` kiểm từng chặng; `make clean` dừng và **xóa volume** (có đếm ngược 5 giây).
 `.env` (bí mật nội bộ) do `scripts/init-env` sinh ngẫu nhiên, không ghi đè giá trị đã có. Đổi mô hình bằng `LLM_MODEL` trong `.llm.env`.
 
+Cú pháp sinh khóa trong `.env.example` (biến trống = bí mật tự sinh; chú thích chỉ có tác dụng khi giá trị trống):
+
+| Dòng trong `.env.example` | Kết quả trong `.env` |
+|---|---|
+| `NAME=` | 32 ký tự hex ngẫu nhiên |
+| `NAME=  # gen:hex64` | 64 ký tự hex (`hexN`: N ký tự) |
+| `NAME=  # gen:prefix=pk-lf-` | `pk-lf-` + 32 hex |
+| `NAME=  # gen:prefix=sk-,hex48` | `sk-` + 48 hex (nhiều mục cách nhau bằng dấu phẩy) |
+| `NAME=giá-trị` | không bí mật, giữ nguyên |
+
+`ENV_FILE=/đường/dẫn/.env sh scripts/init-env` ghi vào file `.env` khác (mặc định `./.env`).
+
 ## Cổng (chỉ `127.0.0.1`)
 
 | Cổng | Service | Cổng | Service |
