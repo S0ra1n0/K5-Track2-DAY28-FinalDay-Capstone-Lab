@@ -1,0 +1,41 @@
+#!/bin/sh
+# Kéo trước các image ghim trong docs/SERVICES.md (tiết kiệm thời gian `make up` lần đầu). POSIX sh.
+# MinIO không có trong danh sách vì tự build (infra/minio/Dockerfile); chỉ kéo 2 base image của nó.
+set -u
+
+IMAGES="
+pgvector/pgvector:pg16
+apache/kafka:3.9.1
+quay.io/debezium/connect:3.2.0.Final
+apache/airflow:2.11.1-python3.11
+qdrant/qdrant:v1.20.3
+ghcr.io/berriai/litellm:v1.111.0
+clickhouse/clickhouse-server:25.8.33.6-alpine
+redis:7.2.11-alpine
+langfuse/langfuse:3.227.1
+langfuse/langfuse-worker:3.227.1
+prom/prometheus:v3.5.0
+grafana/grafana:12.1.1
+golang:1.25-bookworm
+debian:bookworm-slim
+"
+# Chỉ có amd64 (chạy qua giả lập trên Apple Silicon)
+AMD64_ONLY="
+vllm/vllm-openai-cpu:v0.35.0
+"
+
+fail=""
+for img in $IMAGES; do
+  echo "==> pull $img"
+  docker pull "$img" || fail="$fail $img"
+done
+for img in $AMD64_ONLY; do
+  echo "==> pull (linux/amd64) $img"
+  docker pull --platform linux/amd64 "$img" || fail="$fail $img"
+done
+
+if [ -n "$fail" ]; then
+  echo "prefetch-images: LỖI kéo:$fail" >&2
+  exit 1
+fi
+echo "prefetch-images: xong"
