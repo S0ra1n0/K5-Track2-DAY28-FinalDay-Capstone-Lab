@@ -1,0 +1,53 @@
+== CP1 MinIO evidence 2026-12-15T10:19:57Z ==
+build lan dau tu may co cache rong: 1960s (~33 phut; mang cham, tai song song voi make pull); image: vin-day28/minio:RELEASE.2025-10-15T17-29-55Z 440MB
+== (lan chay dau: healthcheck HTTP/1.0 bi MinIO tra 400 -> unhealthy, sua thanh HTTP/1.1 + Host; mc khong ghi duoc HOME -> dat MC_CONFIG_DIR=/tmp/.mc) ==
+== docker compose up -d minio minio-init ==
+ Container vin-day28-minio-1 Running 
+ Container vin-day28-minio-init-1 Recreate 
+ Container vin-day28-minio-init-1 Recreated 
+ Container vin-day28-minio-1 Waiting 
+ Container vin-day28-minio-1 Healthy 
+ Container vin-day28-minio-init-1 Starting 
+ Container vin-day28-minio-init-1 Started 
+wait-ready: 2/2 sẵn sàng sau 1s
+wait-ready exit=0
+== health live (mong 200) ==
+200
+== console (mong 200) ==
+200
+== log minio-init lan dau ==
+Bucket created successfully `local/lake`.
+Bucket created successfully `local/artifacts`.
+Bucket created successfully `local/langfuse`.
+[2026-12-15 10:19:59 UTC]     0B artifacts/
+[2026-12-15 10:19:59 UTC]     0B lake/
+[2026-12-15 10:19:59 UTC]     0B langfuse/
+== mc ls local: 3 bucket ==
+3
+== chay lai minio-init (idempotent) ==
+ Container vin-day28-minio-init-1 Started 
+minio-init-1  | Bucket created successfully `local/lake`.
+minio-init-1  | Bucket created successfully `local/artifacts`.
+minio-init-1  | Bucket created successfully `local/langfuse`.
+minio-init-1  | [2026-12-15 10:19:59 UTC]     0B artifacts/
+minio-init-1  | [2026-12-15 10:19:59 UTC]     0B lake/
+minio-init-1  | [2026-12-15 10:19:59 UTC]     0B langfuse/
+[Kminio-init-1 exited with code 0
+exit=0
+== wait-ready khop ten chinh xac: service 'init' khong ton tai -> phai het gio, khong khop minio-init ==
+wait-ready [1s] 0/1 sẵn sàng; chờ: init
+wait-ready: HẾT GIỜ sau 6s, còn chờ: init
+exit=1
+== trang thai ==
+minio running healthy exit=0 127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+minio-init exited  exit=0 
+user=minio mem=838860800 restart=unless-stopped
+== rerun that su: docker compose run --rm minio-init (bucket da ton tai) ==
+Bucket created successfully `local/lake`.
+Bucket created successfully `local/artifacts`.
+Bucket created successfully `local/langfuse`.
+[2026-12-15 10:19:59 UTC]     0B artifacts/
+[2026-12-15 10:19:59 UTC]     0B lake/
+[2026-12-15 10:19:59 UTC]     0B langfuse/
+exit=0
+(ghi chu: mc mb --ignore-existing van in 'created successfully' khi bucket da co; moc thoi gian 10:19:59 khong doi chung to bucket khong bi tao lai)

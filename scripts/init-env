@@ -1,22 +1,44 @@
 #!/bin/sh
 # Sinh .env từ .env.example. POSIX sh (Linux, macOS, Git Bash).
-# - Biến trống trong .env.example -> hex ngẫu nhiên 32 ký tự.
+# - Biến trống trong .env.example -> hex ngẫu nhiên 32 ký tự. Muốn dạng khác, thêm chú thích cuối dòng:
+#     NAME=  # gen:hex64                  -> 64 ký tự hex (hexN: N ký tự hex, mặc định 32)
+#     NAME=  # gen:prefix=pk-lf-          -> "pk-lf-" + 32 hex
+#     NAME=  # gen:prefix=sk-,hex48       -> "sk-" + 48 hex (liệt kê nhiều mục, cách nhau bằng dấu phẩy)
+#   Chú thích chỉ có tác dụng khi giá trị còn trống; giá trị đã có (trong .env) không bao giờ bị đổi.
 # - Giá trị đã có trong .env KHÔNG bị ghi đè; biến mới của .env.example được thêm vào.
 # - Chỉ in TÊN biến đã sinh, không bao giờ in giá trị.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 EXAMPLE="$ROOT/.env.example"
-TARGET="$ROOT/.env"
+TARGET="${ENV_FILE:-$ROOT/.env}"   # ENV_FILE=đường/dẫn/.env để ghi vào file khác
 
 [ -f "$EXAMPLE" ] || { echo "init-env: thiếu $EXAMPLE" >&2; exit 1; }
 
+# rand_hex N -> N ký tự hex ngẫu nhiên
 rand_hex() {
+  _n=$1; _b=$(( (_n + 1) / 2 ))
   if command -v openssl >/dev/null 2>&1; then
-    openssl rand -hex 16
+    openssl rand -hex "$_b" | cut -c1-"$_n"
   else
-    od -An -N16 -tx1 /dev/urandom | tr -d ' \n'
+    od -An -N"$_b" -tx1 /dev/urandom | tr -d ' \n' | cut -c1-"$_n"
   fi
+}
+
+# gen_value SPEC -> in giá trị theo spec ("" = hex 32; mục: hexN, prefix=XYZ)
+gen_value() {
+  _len=32; _pre=""
+  _old_ifs=$IFS; IFS=,
+  for _t in $1; do
+    case "$_t" in
+      hex[0-9]*) _len=${_t#hex} ;;
+      prefix=*) _pre=${_t#prefix=} ;;
+      hex|"") ;;
+      *) echo "init-env: spec gen không hợp lệ: $_t" >&2; IFS=$_old_ifs; exit 1 ;;
+    esac
+  done
+  IFS=$_old_ifs
+  printf '%s%s' "$_pre" "$(rand_hex "$_len")"
 }
 
 umask 077
@@ -39,6 +61,12 @@ while IFS= read -r line || [ -n "$line" ]; do
     [A-Za-z_]*=*)
       name=${line%%=*}
       default=${line#*=}
+      spec=""
+      case "$default" in
+        *"# gen:"*)
+          spec=$(printf '%s' "${default#*"# gen:"}" | tr -d ' \t')
+          default=$(printf '%s' "${default%%"#"*}" | tr -d ' \t') ;;
+      esac
       printf '%s\n' "$name" >> "$NAMES"
       cur=$(existing_value "$name")
       if [ -n "$cur" ]; then
@@ -46,7 +74,7 @@ while IFS= read -r line || [ -n "$line" ]; do
       elif [ -n "$default" ]; then
         val=$default
       else
-        val=$(rand_hex)
+        val=$(gen_value "$spec")
         generated="$generated $name"
       fi
       printf '%s=%s\n' "$name" "$val" >> "$TMP"
