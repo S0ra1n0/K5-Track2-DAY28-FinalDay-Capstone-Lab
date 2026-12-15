@@ -1,0 +1,81 @@
+#!/bin/sh
+# Sinh .env từ .env.example. POSIX sh (Linux, macOS, Git Bash).
+# - Biến trống trong .env.example -> hex ngẫu nhiên 32 ký tự.
+# - Giá trị đã có trong .env KHÔNG bị ghi đè; biến mới của .env.example được thêm vào.
+# - Chỉ in TÊN biến đã sinh, không bao giờ in giá trị.
+set -eu
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+EXAMPLE="$ROOT/.env.example"
+TARGET="$ROOT/.env"
+
+[ -f "$EXAMPLE" ] || { echo "init-env: thiếu $EXAMPLE" >&2; exit 1; }
+
+rand_hex() {
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex 16
+  else
+    od -An -N16 -tx1 /dev/urandom | tr -d ' \n'
+  fi
+}
+
+umask 077
+TMP=$(mktemp "${TMPDIR:-/tmp}/init-env.XXXXXX")
+NAMES=$(mktemp "${TMPDIR:-/tmp}/init-env.XXXXXX")
+trap 'rm -f "$TMP" "$NAMES"' EXIT INT TERM
+
+[ -f "$TARGET" ] || : > "$TARGET"
+
+# existing_value NAME -> in giá trị trong .env (dòng NAME= đầu tiên), bỏ \r
+existing_value() {
+  sed -n "s/^$1=//p" "$TARGET" | head -n 1 | tr -d '\r'
+}
+
+generated=""
+kept=0
+while IFS= read -r line || [ -n "$line" ]; do
+  line=$(printf '%s' "$line" | tr -d '\r')
+  case "$line" in
+    [A-Za-z_]*=*)
+      name=${line%%=*}
+      default=${line#*=}
+      printf '%s\n' "$name" >> "$NAMES"
+      cur=$(existing_value "$name")
+      if [ -n "$cur" ]; then
+        val=$cur; kept=$((kept + 1))
+      elif [ -n "$default" ]; then
+        val=$default
+      else
+        val=$(rand_hex)
+        generated="$generated $name"
+      fi
+      printf '%s=%s\n' "$name" "$val" >> "$TMP"
+      ;;
+    *) printf '%s\n' "$line" >> "$TMP" ;;
+  esac
+done < "$EXAMPLE"
+
+# Giữ các biến tự thêm trong .env mà .env.example không có.
+extra=0
+while IFS= read -r line || [ -n "$line" ]; do
+  line=$(printf '%s' "$line" | tr -d '\r')
+  case "$line" in
+    [A-Za-z_]*=*)
+      name=${line%%=*}
+      if ! grep -qx "$name" "$NAMES"; then
+        [ "$extra" -eq 0 ] && printf '\n# --- biến thêm tay (không có trong .env.example) ---\n' >> "$TMP"
+        extra=1
+        printf '%s\n' "$line" >> "$TMP"
+      fi
+      ;;
+  esac
+done < "$TARGET"
+
+if cmp -s "$TMP" "$TARGET"; then
+  echo "init-env: .env không đổi ($kept biến giữ nguyên)"
+else
+  cat "$TMP" > "$TARGET"
+  echo "init-env: đã cập nhật .env"
+  for n in $generated; do echo "  đã sinh: $n"; done
+fi
+chmod 600 "$TARGET" 2>/dev/null || true

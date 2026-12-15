@@ -1,0 +1,74 @@
+#!/bin/sh
+# Chờ các container của project vin-day28 sẵn sàng. POSIX sh.
+# Dùng: scripts/wait-ready [-t GIÂY] [service ...]   (mặc định: mọi service; timeout 900s hoặc $WAIT_TIMEOUT)
+# Sẵn sàng = running + healthy (hoặc running không có healthcheck), HOẶC job một lần đã thoát mã 0.
+# Thất bại ngay = unhealthy, hoặc đã thoát mã khác 0, hoặc dead. Không dùng `compose up --wait` (treo với one-shot).
+set -u
+
+TIMEOUT=${WAIT_TIMEOUT:-900}
+INTERVAL=${WAIT_INTERVAL:-5}
+if [ "${1:-}" = "-t" ]; then TIMEOUT=$2; shift 2; fi
+WANT="$*"
+
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT" || exit 1
+
+start=$(date +%s)
+last=""
+while :; do
+  # mỗi dòng: service|state|health|exitcode
+  rows=$(docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null | tr -d '\r')
+  total=0; ready=0; pending=""; failed=""
+  if [ -n "$rows" ]; then
+    for row in $rows; do
+      svc=${row%%|*}; rest=${row#*|}
+      state=${rest%%|*}; rest=${rest#*|}
+      health=${rest%%|*}; code=${rest#*|}
+      if [ -n "$WANT" ]; then
+        case " $WANT " in *" $svc "*) ;; *) continue ;; esac
+      fi
+      total=$((total + 1))
+      case "$state" in
+        running)
+          case "$health" in
+            ""|healthy) ready=$((ready + 1)) ;;
+            unhealthy) failed="$failed $svc(unhealthy)" ;;
+            *) pending="$pending $svc" ;;
+          esac ;;
+        exited)
+          if [ "$code" = "0" ]; then ready=$((ready + 1)); else failed="$failed $svc(exit=$code)"; fi ;;
+        dead) failed="$failed $svc(dead)" ;;
+        *) pending="$pending $svc" ;;
+      esac
+    done
+  fi
+
+  # service được yêu cầu nhưng chưa có container nào -> coi là đang chờ
+  if [ -n "$WANT" ]; then
+    for w in $WANT; do
+      case "$rows" in *"$w|"*) ;; *) total=$((total + 1)); pending="$pending $w" ;; esac
+    done
+  fi
+
+  now=$(date +%s); el=$((now - start))
+  if [ -n "$failed" ]; then
+    echo "wait-ready: THẤT BẠI sau ${el}s:$failed" >&2
+    echo "  xem log: docker compose logs --tail=50 <service>" >&2
+    exit 1
+  fi
+  if [ "$total" -gt 0 ] && [ -z "$pending" ] && [ "$ready" -eq "$total" ]; then
+    echo "wait-ready: $ready/$total sẵn sàng sau ${el}s"
+    exit 0
+  fi
+  if [ "$total" -eq 0 ] && [ "$el" -ge 30 ]; then
+    echo "wait-ready: không có container nào của project (đã chạy 'make up'?)" >&2
+    exit 1
+  fi
+  if [ "$el" -ge "$TIMEOUT" ]; then
+    echo "wait-ready: HẾT GIỜ sau ${TIMEOUT}s, còn chờ:$pending" >&2
+    exit 1
+  fi
+  msg="$ready/$total sẵn sàng; chờ:${pending:- (chưa có)}"
+  if [ "$msg" != "$last" ]; then echo "wait-ready [${el}s] $msg"; last=$msg; fi
+  sleep "$INTERVAL"
+done

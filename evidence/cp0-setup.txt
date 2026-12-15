@@ -1,0 +1,85 @@
+# CP0 setup evidence (Amy-Platform)
+thoi diem: 2026-12-15T16:23:54+07:00
+LUU Y: Docker Desktop dang TAT (daemon khong chay) va 'make' chua cai tai thoi diem nay.
+== versions ==
+git version 2.49.0.windows.1
+Docker version 29.6.1, build 8900f1d
+Docker Compose version v5.3.0
+jq-1.8.2
+curl 8.12.1 (x86_64-w64-mingw32) libcurl/8.12.1 Schannel zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.7 libpsl/0.21.5 libssh2/1.11.1
+Python 3.12.10
+OpenSSL 3.2.4 11 Feb 2025 (Library: OpenSSL 3.2.4 11 Feb 2025)
+== make ==
+make: khong co trong PATH
+== docker daemon ==
+daemon: chay
+== docker compose config --services (khong can daemon) ==
+rc=0 (khong co service: dung, file compose chua dung service nao)
+name: vin-day28
+services: {}
+== init-env lan 1 (xoa .env thu nghiem truoc) ==
+init-env: đã cập nhật .env
+  đã sinh: PG_ADMIN_PASSWORD
+  đã sinh: CDC_PASSWORD
+  đã sinh: INGEST_DB_PASSWORD
+  đã sinh: APP_DB_PASSWORD
+  đã sinh: AIRFLOW_DB_PASSWORD
+  đã sinh: LITELLM_DB_PASSWORD
+  đã sinh: LANGFUSE_DB_PASSWORD
+  đã sinh: AGENT_DB_PASSWORD
+  đã sinh: MINIO_ROOT_PASSWORD
+  đã sinh: QDRANT_API_KEY
+  đã sinh: LITELLM_MASTER_KEY
+  đã sinh: JWT_SECRET
+  đã sinh: PIPELINE_TOKEN
+  đã sinh: SANDBOX_TOKEN
+  đã sinh: A2A_TOKEN
+  đã sinh: ANALYST_PASSWORD
+  đã sinh: VIEWER_PASSWORD
+sha256 lan 1: a758642d70e16cc47aaa198201430cc6fd8ac24c85ea0c2bf280151618510c30
+== init-env lan 2 ==
+init-env: .env không đổi (18 biến giữ nguyên)
+sha256 lan 2: a758642d70e16cc47aaa198201430cc6fd8ac24c85ea0c2bf280151618510c30
+KET QUA: .env khong doi giua 2 lan chay (khong ghi de)
+do dai gia tri (khong in gia tri):
+  PG_ADMIN_PASSWORD len=32
+  CDC_PASSWORD len=32
+  INGEST_DB_PASSWORD len=32
+  APP_DB_PASSWORD len=32
+  AIRFLOW_DB_PASSWORD len=32
+  LITELLM_DB_PASSWORD len=32
+  LANGFUSE_DB_PASSWORD len=32
+  AGENT_DB_PASSWORD len=32
+  MINIO_ROOT_USER len=8
+  MINIO_ROOT_PASSWORD len=32
+  QDRANT_API_KEY len=32
+  LITELLM_MASTER_KEY len=32
+  JWT_SECRET len=32
+  PIPELINE_TOKEN len=32
+  SANDBOX_TOKEN len=32
+  A2A_TOKEN len=32
+  ANALYST_PASSWORD len=32
+  VIEWER_PASSWORD len=32
+.env bi ignore: .env
+.env co trong git: 0 file
+== wait-ready khi daemon tat (kiem hanh vi) ==
+wait-ready [0s] 0/0 sẵn sàng; chờ: (chưa có)
+wait-ready: HẾT GIỜ sau 3s, còn chờ:
+rc=1
+== kiem logic Makefile bang sh (make chua cai) ==
+cu phap sh: OK
+== git ls-files --eol | head ==
+i/lf    w/lf    attr/text=auto eol=lf 	.claude/agents/amy-agent.md
+i/lf    w/lf    attr/text=auto eol=lf 	.claude/agents/amy-data.md
+i/lf    w/lf    attr/text=auto eol=lf 	.claude/agents/amy-gateway.md
+i/lf    w/lf    attr/text=auto eol=lf 	.claude/agents/amy-observability.md
+i/lf    w/lf    attr/text=auto eol=lf 	.claude/agents/amy-platform.md
+i/lf    w/lf    attr/text=auto eol=lf 	.env.example
+i/lf    w/lf    attr/text=auto eol=lf 	.gitattributes
+i/lf    w/lf    attr/text=auto eol=lf 	.github/pull_request_template.md
+i/lf    w/lf    attr/text=auto eol=lf 	.gitignore
+i/lf    w/lf    attr/text eol=lf      	Makefile
+i/lf    w/lf    attr/text=auto eol=lf 	README.md
+i/lf    w/lf    attr/text=auto eol=lf 	REPORT_TEMPLATE.md
+== CR trong file van ban da commit ==
+(het danh sach file co CR)

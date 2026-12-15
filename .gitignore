@@ -10,3 +10,12 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+
+# --- CP0 (Platform) ---
+models/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.log
+# .env sinh boi scripts/init-env; .env.example va evidence/ van duoc commit
+!.env.example
