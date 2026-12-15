@@ -20,11 +20,11 @@ KEYS = [
 ]
 
 
-def call(path, body=None):
+def call(path, body=None, token=None):
     req = urllib.request.Request(
         URL + path,
         data=None if body is None else json.dumps(body).encode(),
-        headers={"Authorization": f"Bearer {MASTER}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {token or MASTER}", "Content-Type": "application/json"},
         method="GET" if body is None else "POST",
     )
     try:
@@ -52,7 +52,8 @@ def main():
             print(f"{alias}: thiếu hoặc sai định dạng {env} (cần sk-...)", file=sys.stderr)
             rc = 1
             continue
-        st, _ = call(f"/key/info?key={key}")
+        # Không đưa key vào query string (lọt log LiteLLM): /key/info không tham số, xác thực bằng chính key đó
+        st, _ = call("/key/info", token=key)
         if st == 200:
             print(f"{alias}: key đã tồn tại, bỏ qua")
             continue

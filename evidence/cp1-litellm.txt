@@ -10,7 +10,7 @@ ports={} networks=vin-day28_models
 -- 1c. mạng models là internal (không ra Internet)
 internal=true
 -- 1d. mem_limit / mount chỉ đọc
-mem=5368709120 binds=[D:\AI_Thuc_Chien\Track2\K5-Track2-DAY28-FinalDay-Capstone-Lab\.claude\worktrees\agent-ae5da7d215d4c128f\models:/models:ro]
+mem=5368709120 binds=[<repo>/models:/models:ro]
 
 -- 2. LiteLLM /health/liveliness
 HTTP 200
