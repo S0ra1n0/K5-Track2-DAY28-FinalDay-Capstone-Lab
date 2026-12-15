@@ -70,7 +70,9 @@ Mỗi thành viên chỉ sửa file trong vùng của mình. Cần sửa vùng n
 5. Hai lớp phân quyền: backend **và** từng MCP server tự verify JWT.
 6. Bằng chứng trong `evidence/` là **đầu ra thật**; không sửa tay số liệu.
 7. File văn bản dùng **LF** (máy dev có `core.autocrlf=true`; `.gitattributes` ép LF). Ghi evidence tiếng Việt bằng Git Bash (`… 2>&1 | tee evidence/x.txt`), không dùng `>` của PowerShell 5.1 (UTF-16).
-8. Lỗi thật gặp phải: ghi một dòng vào `submission/ERRORS-LOG.md` (triệu chứng, nguyên nhân gốc, cách sửa); báo cáo cần ≥ 5 lỗi thật.
+8. Lỗi thật gặp phải: ghi một dòng vào **file của vai mình** `submission/errors/<vai>.md` (platform, data, gateway, agent, observability, lead), không ghi vào file chung (tránh xung đột PR); báo cáo cần ≥ 5 lỗi thật.
+9. Mọi service chạy dài hạn đặt `restart: unless-stopped`; job chạy một lần đặt `restart: "no"` (`scripts/wait-ready` dựa vào đó để phân biệt).
+10. Đường dẫn tương đối trong file `compose/*.yaml` tính theo thư mục `compose/` (dùng `../infra/...`, `../.llm.env`, `../models`).
 
 ## 5. Báo cáo của subagent khi xong một việc
 

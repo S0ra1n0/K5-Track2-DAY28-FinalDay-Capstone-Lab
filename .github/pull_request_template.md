@@ -11,7 +11,8 @@
 - [ ] Cổng chỉ `127.0.0.1`, service có `mem_limit` và healthcheck
 - [ ] Chỉ sửa file trong vùng sở hữu (hoặc đã báo chủ vùng)
 - [ ] File văn bản LF, evidence UTF-8
-- [ ] Lỗi thật đã gặp được ghi vào `submission/ERRORS-LOG.md`
+- [ ] Lỗi thật đã gặp được ghi vào `submission/errors/<vai>.md`
+- [ ] Service dài hạn có `restart: unless-stopped`; đường dẫn trong `compose/*.yaml` theo `../`
 
 ## Review
 Người review: <!-- Amy-... theo docs/TEAM-WORKFLOW.md -->
