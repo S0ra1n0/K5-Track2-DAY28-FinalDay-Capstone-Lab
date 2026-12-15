@@ -1,2 +1,64 @@
-# data (CP chưa tới): chưa có service. Tên mạng khai báo ở compose/core.yaml.
-{}
+# Data (Amy-Data) sở hữu. CP1: postgres + qdrant. Mạng khai báo ở compose/core.yaml.
+# Đường dẫn tương đối tính từ thư mục của file này (compose/), nên dùng ../infra/...
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=10
+      - -c
+      - max_wal_senders=10
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?chạy make init-env}
+      POSTGRES_DB: capstone
+      # Mật khẩu vai trò: chỉ dùng bởi script init (/docker-entrypoint-initdb.d), chạy khi volume rỗng
+      CDC_PASSWORD: ${CDC_PASSWORD:?}
+      INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?}
+      LANGFUSE_DB_PASSWORD: ${LANGFUSE_DB_PASSWORD:?}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../infra/postgres:/docker-entrypoint-initdb.d:ro
+    networks: [core-net, agents-net]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d capstone"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?chạy make init-env}
+    ports:
+      - "127.0.0.1:28107:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks: [core-net, agents-net]
+    mem_limit: 1g
+    # Image không có curl/wget nhưng có bash: gọi /readyz (không cần api-key) qua /dev/tcp. Xem docs/DATA-DECISIONS.md.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf "GET /readyz HTTP/1.0\r\n\r\n" >&3 && head -1 <&3 | grep -q " 200 "'
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+volumes:
+  postgres-data: {}
+  qdrant-data: {}

@@ -1,0 +1,235 @@
+# CP1 tự kiểm Postgres + Qdrant  (2026-12-15 16:51:54)
+
+== 0. Khởi tạo từ volume rỗng (xóa volume postgres-data + qdrant-data rồi up) ==
+vin-day28_postgres-data
+vin-day28_qdrant-data
+ Container vin-day28-postgres-1 Started 
+ Container vin-day28-qdrant-1 Started 
+SERVICE    IMAGE                    STATUS                   PORTS
+postgres   pgvector/pgvector:pg16   Up 9 seconds (healthy)   5432/tcp
+qdrant     qdrant/qdrant:v1.20.3    Up 9 seconds (healthy)   127.0.0.1:28107->6333/tcp
+      7 CREATE ROLE
+      5 CREATE DATABASE
+      1 CREATE PUBLICATION
+      1 /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/30-grants.sql
+      1 /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/20-capstone-schema.sql
+      1 /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/10-roles-databases.sh
+
+$ pg_isready
+/var/run/postgresql:5432 - accepting connections
+
+$ \l (5 DB)
+ agent     | agent_state | UTF8     | libc            | en_US.utf8 | en_US.utf8 |            |           | agent_state=CTc/agent_state
+ airflow   | airflow     | UTF8     | libc            | en_US.utf8 | en_US.utf8 |            |           | airflow=CTc/airflow
+ capstone  | postgres    | UTF8     | libc            | en_US.utf8 | en_US.utf8 |            |           | postgres=CTc/postgres      +
+           |             |          |                 |            |            |            |           | agent_app=c/postgres
+ langfuse  | langfuse    | UTF8     | libc            | en_US.utf8 | en_US.utf8 |            |           | langfuse=CTc/langfuse
+ litellm   | litellm     | UTF8     | libc            | en_US.utf8 | en_US.utf8 |            |           | litellm=CTc/litellm
+
+$ \dx trong capstone
+                             List of installed extensions
+  Name   | Version |   Schema   |                     Description                      
+---------+---------+------------+------------------------------------------------------
+ plpgsql | 1.0     | pg_catalog | PL/pgSQL procedural language
+ vector  | 1.0.0   | public     | vector data type and ivfflat and hnsw access methods
+(2 rows)
+
+
+$ \du
+                              List of roles
+  Role name  |                         Attributes                         
+-------------+------------------------------------------------------------
+ agent_app   | 
+ agent_state | 
+ airflow     | 
+ cdc         | Replication
+ ingest      | 
+ langfuse    | 
+ litellm     | 
+ postgres    | Superuser, Create role, Create DB, Replication, Bypass RLS
+
+
+$ SHOW wal_level / max_replication_slots / max_wal_senders
+ logical
+
+ 10
+
+ 10
+
+
+$ publication day28_publication
+      pubname      |        bang         
+-------------------+---------------------
+ day28_publication | crm.accounts
+ day28_publication | erp.credit_requests
+ day28_publication | erp.orders
+(3 rows)
+
+
+$ REPLICA IDENTITY (f = FULL)
+        bang         | relreplident 
+---------------------+--------------
+ crm.accounts        | f
+ erp.orders          | f
+ erp.credit_requests | f
+(3 rows)
+
+
+$ schema + bảng
+ table_schema |    table_name    
+--------------+------------------
+ crm          | accounts
+ erp          | credit_requests
+ erp          | orders
+ serving      | account_features
+(4 rows)
+
+
+$ ràng buộc
+        bang         | contype |                                 pg_get_constraintdef                                  
+---------------------+---------+---------------------------------------------------------------------------------------
+ crm.accounts        | c       | CHECK ((credit_vnd >= 0))
+ crm.accounts        | c       | CHECK ((segment = ANY (ARRAY['sme'::text, 'mid'::text, 'enterprise'::text])))
+ crm.accounts        | c       | CHECK ((status = ANY (ARRAY['active'::text, 'paused'::text, 'pending'::text])))
+ crm.accounts        | p       | PRIMARY KEY (id)
+ erp.orders          | c       | CHECK ((amount_vnd >= 0))
+ erp.orders          | c       | CHECK ((status = ANY (ARRAY['draft'::text, 'confirmed'::text, 'paid'::text])))
+ erp.orders          | f       | FOREIGN KEY (account_id) REFERENCES crm.accounts(id) ON DELETE CASCADE
+ erp.orders          | p       | PRIMARY KEY (id)
+ erp.credit_requests | c       | CHECK ((requested_vnd > 0))
+ erp.credit_requests | c       | CHECK ((status = ANY (ARRAY['submitted'::text, 'approved'::text, 'rejected'::text])))
+ erp.credit_requests | f       | FOREIGN KEY (account_id) REFERENCES crm.accounts(id) ON DELETE CASCADE
+ erp.credit_requests | p       | PRIMARY KEY (id)
+ erp.credit_requests | u       | UNIQUE (idempotency_key)
+(13 rows)
+
+
+== 1. Thử quyền (mật khẩu lấy từ env, không in) ==
+
+-- agent_app INSERT erp.credit_requests (kỳ vọng thành công)
+ id  |  status   
+-----+-----------
+ R-1 | submitted
+(1 row)
+
+INSERT 0 1
+-- agent_app INSERT lần 2 trùng idempotency_key (kỳ vọng lỗi UNIQUE)
+ERROR:  duplicate key value violates unique constraint "credit_requests_idempotency_key_key"
+DETAIL:  Key (idempotency_key)=(k-cp1-1) already exists.
+-- agent_app INSERT requested_vnd=0 (kỳ vọng vi phạm CHECK)
+ERROR:  new row for relation "credit_requests" violates check constraint "credit_requests_requested_vnd_check"
+DETAIL:  Failing row contains (R-3, T-0001, 0, x, submitted, k-cp1-2, 2026-12-15 09:52:15.111705+00).
+-- agent_app UPDATE erp.credit_requests (kỳ vọng permission denied)
+ERROR:  permission denied for table credit_requests
+-- agent_app DELETE erp.credit_requests (kỳ vọng permission denied)
+ERROR:  permission denied for table credit_requests
+-- agent_app UPDATE crm.accounts (kỳ vọng permission denied)
+ERROR:  permission denied for table accounts
+-- agent_app INSERT crm.accounts (kỳ vọng permission denied)
+ERROR:  permission denied for table accounts
+-- agent_app INSERT erp.orders (kỳ vọng permission denied)
+ERROR:  permission denied for table orders
+-- agent_app SELECT crm/erp/serving (kỳ vọng thành công)
+ accounts | orders | requests | features 
+----------+--------+----------+----------
+        1 |      0 |        1 |        0
+(1 row)
+
+-- agent_app ghi serving.account_features (kỳ vọng permission denied)
+ERROR:  permission denied for table account_features
+-- cdc SELECT crm.accounts, erp.* (kỳ vọng thành công)
+ accounts | orders | requests 
+----------+--------+----------
+        1 |      0 |        1
+(1 row)
+
+-- cdc có REPLICATION (kỳ vọng t) và không ghi được (kỳ vọng permission denied)
+ rolreplication 
+----------------
+ t
+(1 row)
+
+ERROR:  permission denied for table accounts
+-- cdc đọc serving (kỳ vọng permission denied)
+ERROR:  permission denied for schema serving
+LINE 1: SELECT * FROM serving.account_features
+                      ^
+-- ingest ghi serving.account_features (kỳ vọng thành công), không ghi crm (kỳ vọng denied)
+INSERT 0 1
+ERROR:  permission denied for schema crm
+LINE 1: UPDATE crm.accounts SET credit_vnd=1
+               ^
+DELETE 1
+-- updated_at tự cập nhật khi UPDATE (superuser)
+ 2026-12-15 09:52:13.557123+00
+
+UPDATE 1
+ t
+
+-- CHECK/FK: segment sai, tiền âm, FK mồ côi (kỳ vọng 3 lỗi)
+ERROR:  new row for relation "accounts" violates check constraint "accounts_segment_check"
+DETAIL:  Failing row contains (T-9, x, x, vip, active, 0, 2026-12-15 09:52:22.731123+00).
+ERROR:  new row for relation "accounts" violates check constraint "accounts_credit_vnd_check"
+DETAIL:  Failing row contains (T-9, x, x, sme, active, -1, 2026-12-15 09:52:23.140544+00).
+ERROR:  insert or update on table "orders" violates foreign key constraint "orders_account_id_fkey"
+DETAIL:  Key (account_id)=(NOPE) is not present in table "accounts".
+-- xóa khách -> CASCADE don/yêu cầu
+DELETE 1
+ requests_con_lai 
+------------------
+                0
+(1 row)
+
+-- DB phụ: owner kết nối được DB của mình, không kết nối được DB khác
+[airflow -> db airflow]
+ current_user | current_database |  owner  
+--------------+------------------+---------
+ airflow      | airflow          | airflow
+[litellm -> db litellm]
+ current_user | current_database |  owner  
+--------------+------------------+---------
+ litellm      | litellm          | litellm
+[langfuse -> db langfuse]
+ current_user | current_database |  owner   
+--------------+------------------+----------
+ langfuse     | langfuse         | langfuse
+[agent_state -> db agent]
+ current_user | current_database |    owner    
+--------------+------------------+-------------
+ agent_state  | agent            | agent_state
+[litellm -> db capstone (kỳ vọng từ chối)]
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  permission denied for database "capstone"
+DETAIL:  User does not have CONNECT privilege.
+[agent_app -> db litellm (kỳ vọng từ chối)]
+psql: error: connection to server at "127.0.0.1", port 5432 failed: FATAL:  permission denied for database "litellm"
+DETAIL:  User does not have CONNECT privilege.
+
+== 2. Qdrant ==
+
+$ GET /collections không api-key (kỳ vọng 401)
+HTTP 401
+
+$ GET /collections api-key sai (kỳ vọng 401)
+HTTP 401
+
+$ GET /collections -H 'api-key: <QDRANT_API_KEY từ .env>' (kỳ vọng 200)
+{"result":{"collections":[]},"status":"ok","time":0.000013504}
+HTTP 200
+
+$ GET /readyz không api-key (dùng cho healthcheck, kỳ vọng 200)
+HTTP 200
+
+$ healthcheck trạng thái container
+qdrant Up 30 seconds (healthy)
+
+$ cổng chỉ bind 127.0.0.1
+postgres 5432/tcp
+qdrant 127.0.0.1:28107->6333/tcp
+
+$ mem_limit
+/vin-day28-postgres-1 Memory=1073741824
+/vin-day28-qdrant-1 Memory=1073741824
+
+$ mạng
+/vin-day28-postgres-1 vin-day28_agents-net vin-day28_core-net 
+/vin-day28-qdrant-1 vin-day28_agents-net vin-day28_core-net 
