@@ -1,0 +1,43 @@
+== CP1 Gateway: vllm-embedding + LiteLLM (2026-12-15T10:31:14Z) ==
+image vllm: vllm/vllm-openai-cpu:v0.35.0
+image litellm: ghcr.io/berriai/litellm:v1.111.0
+mô hình tải sẵn: paraphrase-multilingual-MiniLM-L12-v2 (477M)
+
+-- 1. vllm-embedding /health (gọi từ container litellm qua mạng models)
+HTTP 200
+-- 1b. vllm-embedding không publish cổng host
+ports={} networks=vin-day28_models 
+-- 1c. mạng models là internal (không ra Internet)
+internal=true
+-- 1d. mem_limit / mount chỉ đọc
+mem=5368709120 binds=[D:\AI_Thuc_Chien\Track2\K5-Track2-DAY28-FinalDay-Capstone-Lab\.claude\worktrees\agent-ae5da7d215d4c128f\models:/models:ro]
+
+-- 2. LiteLLM /health/liveliness
+HTTP 200
+-- 3. key sai -> 401
+HTTP 401
+-- 4. alias model (master key)
+['embed', 'llm']
+-- 5. POST /v1/embeddings model=embed (virtual key agent-api)
+model embed so_vector 2 so_chieu [384, 384] usage {'completion_tokens': 0, 'prompt_tokens': 20, 'total_tokens': 20, 'completion_tokens_details': None, 'prompt_tokens_details': None}
+-- 6. một lệnh chat qua alias llm (virtual key agent-api, max_tokens=20)
+model llm reply 'Hello' total_tokens 17
+-- 7. /metrics/ có litellm_* (không cần khóa)
+HTTP 200
+so dong litellm_*: 302
+-- 7b. /metrics (không dấu /) -> 307
+HTTP 307
+-- 8. virtual key: ngân sách (key/info qua master key)
+agent-api max_budget 1.0 spend 3.3e-05
+research-agent max_budget 0.5 spend 0.0
+-- 8b. chờ 75 s cho lô ghi spend (~1 phút) rồi đọc lại
+agent-api max_budget 1.0 spend 6.6e-05
+-- 9. job litellm-keys chạy lại: idempotent
+litellm-keys-1  | agent-api: key đã tồn tại, bỏ qua
+litellm-keys-1  | research-agent: key đã tồn tại, bỏ qua
+== xong ==
+
+-- Ghi chú (không phải đầu ra lệnh)
+Postgres dùng để kiểm là service `postgres` của Amy-Data đang chạy trong project chung (db litellm, mạng agents-net).
+Chờ tích hợp: Langfuse callback (bật ở CP6, cần LANGFUSE_* thật); depends_on postgres của litellm (thêm khi PR Data vào main);
+spend của alias llm theo model OpenRouter ghi theo model_info trong infra/litellm/config.yaml.

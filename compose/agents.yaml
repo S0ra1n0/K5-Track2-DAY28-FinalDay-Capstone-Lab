@@ -1,2 +1,92 @@
-# agents (CP chưa tới): chưa có service. Tên mạng khai báo ở compose/core.yaml.
-{}
+# agents: vllm-embedding + litellm (Gateway, CP1). Các service MCP/research (Gateway CP4) và
+# agent-api/sandbox-runner (Agent CP5) được thêm sau vào file này, mỗi vai giữ phần của mình.
+# Tên mạng khai báo ở compose/core.yaml.
+services:
+  vllm-embedding:
+    image: vllm/vllm-openai-cpu:v0.35.0
+    platform: linux/amd64 # image chỉ có amd64 (Apple Silicon chạy qua giả lập)
+    # Chế độ pooling: /v1/embeddings, mô hình đa ngôn ngữ 384 chiều tải bởi `make models`
+    command:
+      - /models/paraphrase-multilingual-MiniLM-L12-v2
+      - --runner
+      - pooling
+      - --served-model-name
+      - embed
+      - --max-model-len
+      - "512"
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      VLLM_CPU_KVCACHE_SPACE: "1"
+      # sentence_bert_config.json giới hạn max_seq_length=128 nhưng config.json có max_position_embeddings=512;
+      # vLLM từ chối --max-model-len 512 nếu không cho phép ghi đè (đề yêu cầu 512, trọng số hỗ trợ tới 512).
+      VLLM_ALLOW_LONG_MAX_MODEL_LEN: "1"
+    volumes:
+      - ../models:/models:ro
+    networks: [models] # mạng nội bộ: không có đường ra Internet, không publish cổng
+    shm_size: 1g # vLLM cần > 160 MiB /dev/shm (mặc định Docker 64 MiB gây RuntimeError)
+    mem_limit: 5g
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.111.0
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    env_file:
+      - ../.llm.env # LLM_MODEL + khóa nhà cung cấp (chỉ LiteLLM đọc)
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD}@postgres:5432/litellm
+      # Langfuse: callback bật ở CP6 (xem infra/litellm/config.yaml); các biến sẵn để bật không cần sửa compose
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse-web:3000}
+      LITELLM_LOG: INFO
+      DISABLE_SCHEMA_UPDATE: "false"
+    volumes:
+      - ../infra/litellm/config.yaml:/app/config.yaml:ro
+    ports:
+      - "127.0.0.1:28108:4000"
+    networks: [agents-net, models, obs-net]
+    mem_limit: 2g
+    # Không depends_on postgres: service đó nằm ở compose/data.yaml (Data) và khai báo phụ thuộc sang
+    # service chưa tồn tại làm hỏng `docker compose config` khi file kia chưa có. LiteLLM thoát nếu chưa
+    # kết nối được DB, `restart: unless-stopped` thử lại tới khi Postgres sẵn sàng. Tích hợp có thể thêm
+    # `postgres: {condition: service_healthy}` vào đây sau khi PR của Data vào main.
+    depends_on:
+      vllm-embedding:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  # Job một lần: đăng ký virtual key có ngân sách (idempotent). Cần DB (LiteLLM lưu key trong Postgres).
+  litellm-keys:
+    image: ghcr.io/berriai/litellm:v1.111.0
+    entrypoint: ["python3", "/scripts/register_keys.py"]
+    environment:
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_AGENT_KEY: ${LITELLM_AGENT_KEY}
+      LITELLM_RESEARCH_KEY: ${LITELLM_RESEARCH_KEY}
+    volumes:
+      - ../infra/litellm/register_keys.py:/scripts/register_keys.py:ro
+    networks: [agents-net]
+    mem_limit: 128m
+    depends_on:
+      litellm:
+        condition: service_healthy
+    restart: "no"
