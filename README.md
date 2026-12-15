@@ -1,36 +1,75 @@
-# Capstone Day 28 · Trợ lý dữ liệu nội bộ (repo học viên)
+# Capstone Day 28 · Trợ lý dữ liệu nội bộ (nhóm Khoa + 5 subagent Amy)
 
-Nhóm 3–6 người dựng lại **toàn bộ** một nền tảng "trợ lý dữ liệu nội bộ" chạy bằng Docker Compose trên laptop, rồi nộp **link repo công khai** lên LMS.
+Nền tảng "trợ lý dữ liệu nội bộ" chạy bằng Docker Compose (project `vin-day28`): Postgres (CRM/ERP) → Debezium → Kafka → lakehouse Delta trên MinIO (Bronze/Silver/Gold, Airflow) → agent (FastAPI + LangChain, phân quyền JWT, duyệt người, sandbox) qua LiteLLM và 3 MCP server; quan sát bằng Prometheus, Grafana, Langfuse. Đề bài gốc: [docs/DE-BAI.md](docs/DE-BAI.md).
 
-> Repo này **không chứa code chạy được**. Chỉ có đặc tả, pseudo code, hướng dẫn, bộ test chấp nhận (mô tả) và rubric. Compose, Dockerfile, SQL, Python, YAML cấu hình: nhóm tự viết.
+## Yêu cầu máy
 
-## Bài toán
+- Docker Desktop (hoặc Docker Engine) có `docker compose` v2, cấp **>= 12 GiB RAM, 6 CPU** (laptop 16 GiB là mức tối thiểu).
+- `git`, `make`, `curl`, `jq`, `openssl` (có sẵn trong Git Bash), Python 3.11+.
+- Internet lần đầu (kéo image, build MinIO từ source mất vài phút, tải mô hình embedding).
+- Khóa mô hình ngôn ngữ của người chạy (OpenRouter, OpenAI, Anthropic...). Repo không chứa khóa.
 
-Một nhà phân phối thiết bị văn phòng cần trợ lý trả lời bằng tiếng Việt về khách hàng, đơn hàng, hạn mức tín dụng và chính sách nội bộ; được phép đề xuất **nâng hạn mức** nhưng chỉ ghi vào ERP sau khi người có quyền duyệt. Mọi câu trả lời phải đi qua dữ liệu thật của hệ thống (CRM/ERP -> CDC -> lakehouse Gold), có phân quyền, có vết (trace) và đo được (metrics).
+## Chạy từ máy trống (8 lệnh)
 
-## Hệ thống cần dựng (22 container, ~9 GiB RAM đo thực tế)
-
+```sh
+git clone <url-repo> vin-day28 && cd vin-day28
+cat > .llm.env <<'EOF'
+OPENROUTER_API_KEY=<khóa của bạn>
+LLM_MODEL=openrouter/anthropic/claude-haiku-4.5
+EOF
+chmod 600 .llm.env          # bỏ qua lỗi trên Windows
+make models                 # tải mô hình embedding vào ./models (một lần)
+make up                     # sinh .env, dựng toàn bộ, tự chờ sẵn sàng (chạy lại an toàn)
+make status                 # bảng container + health
+make test                   # bộ chấp nhận 10 case
+make stop                   # dừng, giữ dữ liệu
 ```
-Postgres(CRM,ERP) --Debezium--> Kafka --> Bronze -> Silver -> [contract] -> Gold -> publish   (Delta trên MinIO, Airflow điều phối)
-Tài liệu chính sách --> embed (LiteLLM -> vLLM embedding) --> Qdrant (lọc theo vai trò)
-Agent API (FastAPI + LangChain/LangGraph, nhớ hội thoại trong Postgres, duyệt người trước khi ghi)
-   -> LiteLLM gateway (alias `llm` -> nhà cung cấp mô hình của nhóm: OpenRouter, OpenAI, Anthropic...) -> 3 MCP server (data / knowledge / actions) -> Postgres, Gold, Qdrant
-   -> sandbox-runner (chạy Python lạ, không mạng) ; research-agent (A2A)
-Prometheus + Grafana (SLO) ; Langfuse (+ClickHouse, Redis) trace
-```
 
-![Tổng quan kiến trúc](assets/diagrams/overview.png)
+Tùy chọn: `make pull` kéo trước image; `make verify` kiểm từng chặng; `make clean` dừng và **xóa volume** (có đếm ngược 5 giây).
+`.env` (bí mật nội bộ) do `scripts/init-env` sinh ngẫu nhiên, không ghi đè giá trị đã có. Đổi mô hình bằng `LLM_MODEL` trong `.llm.env`.
 
-## Đọc theo thứ tự
+## Cổng (chỉ `127.0.0.1`)
 
-1. [guides/00-SETUP-LAPTOP.md](guides/00-SETUP-LAPTOP.md) : máy, Docker, API key mô hình của nhóm, chia vai
-2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SERVICES.md](docs/SERVICES.md) : kiến trúc, danh sách service, cổng, phiên bản
-3. [docs/DATA-SPEC.md](docs/DATA-SPEC.md), [docs/API-SPEC.md](docs/API-SPEC.md) : dữ liệu và hợp đồng API
-4. [guides/PHASES.md](guides/PHASES.md) : 7 chặng với checkpoint tự kiểm
-5. [pseudocode/](pseudocode/) : thuật toán từng thành phần (không phải code để chép)
-6. [tests/ACCEPTANCE.md](tests/ACCEPTANCE.md) : 10 case chấp nhận + cách giảng viên chấm
-7. [RUBRIC.md](RUBRIC.md), [SUBMISSION.md](SUBMISSION.md), [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
+| Cổng | Service | Cổng | Service |
+|---|---|---|---|
+| 28101 | agent-api | 28109 | langfuse-web |
+| 28102 | airflow | 28111 | research-agent |
+| 28103 / 28104 | minio (S3 / console) | 28112 | mcp-data |
+| 28105 | grafana | 28113 | mcp-knowledge |
+| 28106 | prometheus | 28114 | mcp-actions |
+| 28107 | qdrant | 28115 | connect (Debezium) |
+| 28108 | litellm | 28116 | pipeline |
 
-## Quy trình làm việc
+Mạng: `core-net`, `agents-net`, `obs-net`, `sandbox-net` (nội bộ), `models` (nội bộ). Chi tiết: [docs/SERVICES.md](docs/SERVICES.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Một người tạo repo công khai của nhóm từ repo này (Use this template / fork), mời các bạn còn lại. Mỗi vai một nhánh, hợp nhất bằng Pull Request có review chéo (lịch sử commit là bằng chứng đóng góp). Điền [TEAM.md](TEAM.md). Không commit bí mật (`.env`, khóa mô hình): repo công khai, lộ khóa là bị trừ điểm nặng và khóa bị thu hồi.
+## Vai trò
+
+Nhóm gồm một người thật và 5 subagent AI (Claude Code), mỗi vai một vùng mã và một danh tính commit riêng. Xem [TEAM.md](TEAM.md), [submission/TEAM-AGENTS.md](submission/TEAM-AGENTS.md), quy trình [docs/TEAM-WORKFLOW.md](docs/TEAM-WORKFLOW.md).
+
+| Vai | Thành viên | Phạm vi |
+|---|---|---|
+| Lead, tích hợp, báo cáo | Khoa (người) | merge `main`, demo, báo cáo |
+| Platform | Amy-Platform | compose, mạng, MinIO, Makefile, init-env |
+| Data | Amy-Data | Postgres, Kafka, CDC, pipeline, Airflow, Qdrant |
+| Gateway/Tools | Amy-Gateway | LiteLLM, vLLM embedding, JWT/RBAC, MCP, A2A |
+| Agent | Amy-Agent | agent-api, HITL, sandbox-runner |
+| Observability | Amy-Observability | Prometheus, Grafana, Langfuse, bộ test |
+
+## Ghi chú Windows
+
+Chạy mọi lệnh trong **Git Bash** (Makefile dùng `sh`). Cần cài `make` (ví dụ `choco install make` hoặc `winget install GnuWin32.Make`). Git có `core.autocrlf=true`; repo ép LF bằng `.gitattributes`. `chmod 600` không có tác dụng trên NTFS; `.env` và `.llm.env` được bảo vệ bằng `.gitignore`. Một số image chỉ có amd64 (vllm-embedding): chạy qua `platform: linux/amd64`.
+
+## Trạng thái
+
+| Chặng | Nội dung | Trạng thái |
+|---|---|---|
+| CP0 | Khung repo, compose rỗng hợp lệ, Makefile, init-env, README | xong (PR chờ merge) |
+| CP1 | Core: MinIO tự build + bucket, `make up` thật | chưa |
+| CP2 | Dữ liệu và CDC | chưa |
+| CP3 | Lakehouse + Airflow | chưa |
+| CP4 | Gateway, MCP, A2A | chưa |
+| CP5 | Agent | chưa |
+| CP6 | Quan sát + bộ test | chưa |
+| CP7 | Tích hợp, máy trống 3 lần | chưa |
+
+Bằng chứng từng chặng: thư mục [evidence/](evidence/).
