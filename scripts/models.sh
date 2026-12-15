@@ -34,7 +34,7 @@ snapshot_download(
     ignore_patterns=["onnx/*", "openvino/*"],
 )
 PY
+    rm -rf "/models/$HF_NAME/.cache" &&
     chmod -R a+rX /models
   '
-rm -rf "$DEST/.cache"
 echo "models: xong ($(du -sh "$DEST" | cut -f1))"
