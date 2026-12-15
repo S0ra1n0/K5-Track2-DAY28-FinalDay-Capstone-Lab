@@ -1,0 +1,67 @@
+# evidence/cp1-core.txt · tự kiểm CP1 trên nhánh tích hợp
+thời điểm: 2026-12-15 17:39:36 +0700
+git: b3957e8 (lead/cp1-integration)
+
+== make status
+SERVICE          STATE     <no value>   PORTS
+litellm          running   healthy      127.0.0.1:28108->4000/tcp
+litellm-keys     exited                 
+minio            running   healthy      127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+minio-init       exited                 
+postgres         running   healthy      5432/tcp
+qdrant           running   healthy      127.0.0.1:28107->6333/tcp
+vllm-embedding   running   healthy      
+
+== Postgres: pg_isready, extension vector, wal_level
+/var/run/postgresql:5432 - accepting connections
+extension: vector 1.0.0
+logical
+databases: agent, airflow, capstone, langfuse, litellm
+
+== MinIO: health + bucket
+health/live: 200
+  [2026-12-15 10:19:59 UTC]     0B artifacts/
+  [2026-12-15 10:19:59 UTC]     0B lake/
+  [2026-12-15 10:19:59 UTC]     0B langfuse/
+
+== Qdrant: từ chối khi thiếu api-key
+không api-key: 401
+api-key sai:   401
+api-key đúng:  200
+
+== LiteLLM: liveliness, key sai -> 401
+/health/liveliness: 200
+chat với key sai:   401
+model alias (master key): ['embed', 'llm']
+
+== LiteLLM: một lệnh chat qua alias llm (virtual key agent-api, max_tokens 30)
+model: llm
+answer: Hello
+usage: 37 in / 4 out
+
+== LiteLLM: POST /v1/embeddings model embed -> 384 chiều
+vectors: 2 | dims: [384, 384] | model: embed
+
+== LiteLLM: spend của virtual key (ghi theo lô, chờ 75 s)
+agent-api | max_budget: 1.0 | spend: 5.7e-05
+research-agent | max_budget: 0.5 | spend: 0.0
+
+== LiteLLM: /metrics/ (có dấu /)
+/metrics  (không /): 307
+/metrics/ : 200 | số dòng litellm_*: 306
+
+== Cổng chỉ bind 127.0.0.1 + mem_limit
+vin-day28-minio-1	127.0.0.1:28103->9000/tcp, 127.0.0.1:28104->9001/tcp
+vin-day28-litellm-1	127.0.0.1:28108->4000/tcp
+vin-day28-postgres-1	5432/tcp
+vin-day28-vllm-embedding-1	
+vin-day28-qdrant-1	127.0.0.1:28107->6333/tcp
+/vin-day28-minio-1 mem_limit=838860800
+/vin-day28-litellm-1 mem_limit=2147483648
+/vin-day28-postgres-1 mem_limit=1073741824
+/vin-day28-vllm-embedding-1 mem_limit=5368709120
+/vin-day28-qdrant-1 mem_limit=1073741824
+
+== make up lần 2 (chạy lại không hỏng)
+wait-ready: 7/7 sẵn sàng sau 2s
+make_exit=0
