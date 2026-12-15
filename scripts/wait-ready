@@ -1,8 +1,9 @@
 #!/bin/sh
 # Chờ các container của project vin-day28 sẵn sàng. POSIX sh.
 # Dùng: scripts/wait-ready [-t GIÂY] [service ...]   (mặc định: mọi service; timeout 900s hoặc $WAIT_TIMEOUT)
-# Sẵn sàng = running + healthy (hoặc running không có healthcheck), HOẶC job một lần đã thoát mã 0.
-# Thất bại ngay = unhealthy, hoặc đã thoát mã khác 0, hoặc dead. Không dùng `compose up --wait` (treo với one-shot).
+# Sẵn sàng = running + healthy (hoặc running không có healthcheck), HOẶC job một lần (restart: "no") đã thoát mã 0.
+# Thất bại ngay = unhealthy, đã thoát mã khác 0, dead, hoặc service dài hạn (restart khác "no") đã thoát (kể cả mã 0).
+# Tên service khớp chính xác, không khớp một phần. Không dùng `compose up --wait` (treo với one-shot).
 set -u
 
 TIMEOUT=${WAIT_TIMEOUT:-900}
@@ -16,18 +17,19 @@ cd "$ROOT" || exit 1
 start=$(date +%s)
 last=""
 while :; do
-  # mỗi dòng: service|state|health|exitcode
-  rows=$(docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}' 2>/dev/null | tr -d '\r')
-  total=0; ready=0; pending=""; failed=""
+  # mỗi dòng: service|state|health|exitcode|id
+  rows=$(docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}|{{.ID}}' 2>/dev/null | tr -d '\r')
+  total=0; ready=0; pending=""; failed=""; seen=" "
   if [ -n "$rows" ]; then
     for row in $rows; do
       svc=${row%%|*}; rest=${row#*|}
       state=${rest%%|*}; rest=${rest#*|}
-      health=${rest%%|*}; code=${rest#*|}
+      health=${rest%%|*}; rest=${rest#*|}
+      code=${rest%%|*}; cid=${rest#*|}
       if [ -n "$WANT" ]; then
         case " $WANT " in *" $svc "*) ;; *) continue ;; esac
       fi
-      total=$((total + 1))
+      total=$((total + 1)); seen="$seen$svc "
       case "$state" in
         running)
           case "$health" in
@@ -36,7 +38,12 @@ while :; do
             *) pending="$pending $svc" ;;
           esac ;;
         exited)
-          if [ "$code" = "0" ]; then ready=$((ready + 1)); else failed="$failed $svc(exit=$code)"; fi ;;
+          if [ "$code" != "0" ]; then failed="$failed $svc(exit=$code)"
+          else
+            # thoát mã 0 chỉ hợp lệ với job một lần (restart: "no"); service dài hạn thoát = lỗi
+            pol=$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' "$cid" 2>/dev/null | tr -d '\r')
+            case "$pol" in ""|no) ready=$((ready + 1)) ;; *) failed="$failed $svc(đã thoát mã 0 nhưng là service dài hạn, restart=$pol)" ;; esac
+          fi ;;
         dead) failed="$failed $svc(dead)" ;;
         *) pending="$pending $svc" ;;
       esac
@@ -46,7 +53,7 @@ while :; do
   # service được yêu cầu nhưng chưa có container nào -> coi là đang chờ
   if [ -n "$WANT" ]; then
     for w in $WANT; do
-      case "$rows" in *"$w|"*) ;; *) total=$((total + 1)); pending="$pending $w" ;; esac
+      case "$seen" in *" $w "*) ;; *) total=$((total + 1)); pending="$pending $w" ;; esac
     done
   fi
 
