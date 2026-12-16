@@ -1,0 +1,89 @@
+### CP3 tự kiểm 2026-12-16T13:52:31Z
+--- pipeline /tables
+{"tables":[{"name":"bronze/cdc","version":0,"rows":2997},{"name":"bronze/documents","version":0,"rows":44},{"name":"silver/accounts","version":0,"rows":240},{"name":"silver/orders","version":0,"rows":2397},{"name":"silver/credit_requests","version":0,"rows":330},{"name":"silver/documents","version":0,"rows":44},{"name":"gold/account_facts","version":0,"rows":240},{"name":"gold/region_summary","version":0,"rows":8}]}
+--- publication ban đầu
+{"gold_version":0,"published_at":"2026-12-16T13:51:52.077Z","cdc_delay_seconds":414.106,"region_summary_version":0}
+
+===== 1. Sửa nguồn -> gold_version tăng, /facts đổi =====
+khách=C-1117 credit cũ=1641000000 -> mới=1651000000, gold_version trước=0
+facts trước: {"gold_version":0,"account_id":"C-1117","display_name":"Tập đoàn Thép Thành Công","region":"Nghệ An","segment":"mid","status":"active","credit_vnd":1641000000,"confirmed_order_count":9,"confirmed_total_vnd":2135000000,"open_request_count":0}
+gold_version sau=1
+facts sau:   {"gold_version":1,"account_id":"C-1117","display_name":"Tập đoàn Thép Thành Công","region":"Nghệ An","segment":"mid","status":"active","credit_vnd":1651000000,"confirmed_order_count":9,"confirmed_total_vnd":2135000000,"open_request_count":0}
+serving.account_features: C-1117|1651000000|1
+đã khôi phục credit, gold_version=2
+
+===== 2. credit_vnd vượt trần -> contract_check đỏ, Gold giữ nguyên, có quarantine =====
+khách sme=C-1195 credit cũ=168000000 (trần sme 400.000.000); gold_version=3; số file quarantine/contract=2
+run đỏ: scheduled__2026-12-16T13:59:00+00:00
+    cdc_to_bronze success
+    bronze_to_silver success
+    contract_check failed
+    silver_to_gold upstream_failed
+    publish upstream_failed
+gold_version sau vi phạm=3 (phải bằng 3)
+facts khách sau vi phạm (credit phải còn giá trị cũ): {"gold_version":3,"account_id":"C-1195","display_name":"Tập đoàn Thực phẩm Bảo Châu","region":"Hà Nội","segment":"sme","status":"active","credit_vnd":168000000,"confirmed_order_count":10,"confirmed_total_vnd":362000000,"open_request_count":2}
+số file quarantine/contract=3
+bước contract trả (gọi tay): {"step":"contract","message":"1/19 check vi phạm contract vin-day28-silver: accounts.accounts_credit_within_segment_ceiling(1)","failed":[{"dataset":"accounts","check":"accounts_credit_within_segment_ceiling","violations":1,"description":"hạn mức không vượt trần phân khúc: sme 400 triệu, mid 2 tỷ, enterprise 10 tỷ"}]}
+quarantine mới nhất: quarantine/contract/20261216/1797429666112-contract.json
+ failed: [{'dataset': 'accounts', 'check': 'accounts_credit_within_segment_ceiling', 'violations': 1, 'description': 'hạn mức không vượt trần phân khúc: sme 400 triệu, mid 2 tỷ, enterprise 10 tỷ'}]
+--- sửa lại nguồn
+run scheduled__2026-12-16T14:01:00+00:00
+    contract_check success
+    silver_to_gold success
+    publish success
+run scheduled__2026-12-16T14:00:00+00:00
+    contract_check skipped
+    silver_to_gold skipped
+    publish skipped
+run scheduled__2026-12-16T13:59:00+00:00
+    contract_check failed
+    silver_to_gold upstream_failed
+    publish upstream_failed
+run scheduled__2026-12-16T13:58:00+00:00
+    publish skipped
+    contract_check skipped
+    silver_to_gold skipped
+gold_version sau sửa=3; facts: {"gold_version":3,"account_id":"C-1195","display_name":"Tập đoàn Thực phẩm Bảo Châu","region":"Hà Nội","segment":"sme","status":"active","credit_vnd":168000000,"confirmed_order_count":10,"confirmed_total_vnd":362000000,"open_request_count":2}
+Ghi chú: sau khi sửa lại nguồn, Silver trở về đúng nội dung cũ nên Gold giống hệt bản đã công bố (version giữ nguyên, bước idempotent); run xanh ở contract_check/silver_to_gold/publish.
+
+===== 3. Xóa 1 khách -> biến mất khỏi Gold =====
+khách=C-1069; facts trước: {"gold_version":2,"account_id":"C-1069","display_name":"Công ty TNHH MTV Nhựa Trường Sơn","region":"Cần Thơ","segment":"mid","status":"active","credit_vnd":1597000000,"confirmed_order_count"
+gold_version 2 -> 3
+GET /facts/C-1069 -> HTTP 404
+serving.account_features còn dòng? 0
+số khách Gold=239 nguồn=239
+
+===== 4. Chạy bronze 2 lần -> số dòng không đổi =====
+bronze/cdc rows trước=3029
+{"step":"bronze","run_id":"95f8ee61-d89e-41b6-971f-bd85c2c88834","changed":false,"rows":0,"quarantined":0}
+
+{"step":"bronze","run_id":"e5d2c03a-8448-4f55-898a-029457e606a9","changed":false,"rows":0,"quarantined":0}
+
+bronze/cdc rows sau 2 lần=3029 (bằng nhau: CÓ)
+
+===== 5. Tìm kiếm ngữ nghĩa + lọc vai trò (embed qua LiteLLM, Qdrant) =====
+[viewer] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-08', 'credit', 'viewer', 0.466, 'Câu hỏi thường gặp về hạn mức')
+[analyst] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-06', 'credit', 'analyst', 0.539, 'Ngưỡng rủi ro nội bộ khi thẩm định hạn mức')
+[admin] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-06', 'credit', 'analyst', 0.539, 'Ngưỡng rủi ro nội bộ khi thẩm định hạn mức')
+points: 44
+min_role: {'viewer': 36, 'admin': 3, 'analyst': 5}
+
+--- metrics
+day28_pipeline_gold_version 3.0
+day28_pipeline_published_seconds 1.7974294880666137e+09
+day28_pipeline_cdc_delay_seconds 0.0
+day28_pipeline_bronze_heartbeat_seconds 1.7974294913549674e+09
+
+--- lineage (3 mới nhất)
+COMPLETE pipeline.publish 2026-12-16T13:58:08.091Z 239
+START pipeline.publish 2026-12-16T13:58:08.022Z None
+COMPLETE pipeline.gold 2026-12-16T13:58:07.130Z 239
