@@ -67,10 +67,10 @@ def _mcp_tool(ctx: Ctx, spec: Spec) -> StructuredTool:
         try:
             out = await mcp_client.call(spec, args, ctx.user)
         except ToolError as e:
-            TOOL_CALLS.labels(spec.short, "error").inc()
             if str(e).upper().startswith("FORBIDDEN"):  # lớp phân quyền thứ hai (MCP server) từ chối
-                note_denied(ctx, spec.short)
+                note_denied(ctx, spec.short)  # chỉ tính `denied`, không tính thêm `error`
                 return f"TỪ CHỐI: {e}"
+            TOOL_CALLS.labels(spec.short, "error").inc()
             return f"LỖI CÔNG CỤ {spec.short}: {e}"
         TOOL_CALLS.labels(spec.short, "ok").inc()
         text = _fmt(out)
@@ -118,10 +118,10 @@ def _credit_tool(ctx: Ctx, spec: Spec | None) -> StructuredTool:
             out = await mcp_client.call(spec, {"account_id": account_id, "requested_vnd": requested_vnd,
                                                "reason": reason.strip(), "idempotency_key": key}, ctx.user)
         except ToolError as e:
-            TOOL_CALLS.labels("create_credit_request", "error").inc()
             if str(e).upper().startswith("FORBIDDEN"):
                 note_denied(ctx, "create_credit_request")
                 return f"TỪ CHỐI: {e}"
+            TOOL_CALLS.labels("create_credit_request", "error").inc()
             return f"LỖI CÔNG CỤ create_credit_request: {e}"
         TOOL_CALLS.labels("create_credit_request", "ok").inc()
         return _fmt(out)
@@ -136,8 +136,8 @@ def _local_tools(ctx: Ctx) -> list[StructuredTool]:
 
     async def py(code: str = "", **_):
         try:
-            TOOL_CALLS.labels("run_python", "ok").inc()
             r = await clients.sandbox_run(code)
+            TOOL_CALLS.labels("run_python", "ok").inc()
             r["ghi_chu"] = f"Runtime: {r.get('runtime')}. Hãy nêu dòng này trong câu trả lời."
             return _fmt(r)
         except ToolError as e:

@@ -114,13 +114,15 @@ async def chat(user, message: str, thread_id: str | None) -> dict:
     thread_id = thread_id or uuid.uuid4().hex[:12]
     key = thread_key(user.sub, thread_id)
     ctx = Ctx(user=user, thread_key=key, turn_message=message)
-    with obs.trace_chat(user, thread_id, message) as t:
-        agent = await _agent(ctx, t.headers)
-        cfg = {"configurable": {"thread_id": key}, "recursion_limit": config.RECURSION_LIMIT, **t.config}
-        result = await agent.ainvoke({"messages": [HumanMessage(message)]}, cfg)
-        out = await _finish(agent, cfg, result, ctx)
-        t.done(out)
-    await asyncio.to_thread(obs.flush)
+    try:
+        with obs.trace_chat(user, thread_id, message) as t:
+            agent = await _agent(ctx, t.headers)
+            cfg = {"configurable": {"thread_id": key}, "recursion_limit": config.RECURSION_LIMIT, **t.config}
+            result = await agent.ainvoke({"messages": [HumanMessage(message)]}, cfg)
+            out = await _finish(agent, cfg, result, ctx)
+            t.done(out)
+    finally:
+        await asyncio.to_thread(obs.flush)
     return {"thread_id": thread_id, **out}
 
 
@@ -132,15 +134,18 @@ async def resume(user, thread_id: str, approve: bool) -> dict:
     if not tup or not pend:
         return {"error": "no_pending"}
     msgs = tup.checkpoint["channel_values"].get("messages", [])
-    last_h = next((m for m in reversed(msgs) if isinstance(m, HumanMessage)), None)
+    # tin nhắn gốc của yêu cầu, bỏ qua lượt nhắc tổng hợp (NUDGE_SUMMARY) do chính hệ thống chèn
+    last_h = next((m for m in reversed(msgs) if isinstance(m, HumanMessage) and m.content != NUDGE_SUMMARY), None)
     ctx = Ctx(user=user, thread_key=key, turn_message=last_h.content if last_h else "")
-    with obs.trace_chat(user, thread_id, f"[resume approve={approve}]") as t:
-        agent = await _agent(ctx, t.headers)
-        cfg = {**cfg0, "recursion_limit": config.RECURSION_LIMIT, **t.config}
-        result = await agent.ainvoke(Command(resume={"approved": bool(approve), "by": user.sub}), cfg)
-        out = await _finish(agent, cfg, result, ctx)
-        t.done(out)
-    await asyncio.to_thread(obs.flush)
+    try:
+        with obs.trace_chat(user, thread_id, f"[resume approve={approve}]") as t:
+            agent = await _agent(ctx, t.headers)
+            cfg = {**cfg0, "recursion_limit": config.RECURSION_LIMIT, **t.config}
+            result = await agent.ainvoke(Command(resume={"approved": bool(approve), "by": user.sub}), cfg)
+            out = await _finish(agent, cfg, result, ctx)
+            t.done(out)
+    finally:
+        await asyncio.to_thread(obs.flush)
     return {"thread_id": thread_id, **out}
 
 

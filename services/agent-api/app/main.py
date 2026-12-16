@@ -125,6 +125,10 @@ async def tools_call(b: ToolIn, user: auth.User = Depends(auth.current_user)):
     """Gọi công cụ với JWT của người gọi (bộ test dùng để đọc sự thật độc lập)."""
     if b.tool not in auth.PERMS:
         raise HTTPException(404, f"công cụ không tồn tại: {b.tool}")
+    if b.tool == "create_credit_request":
+        # Ghi chỉ qua /chat (guard + interrupt + người duyệt + idempotency_key do hệ thống tính), không qua /tools/call.
+        DENIED.labels(tool=b.tool, role=user.role).inc()
+        raise HTTPException(403, "create_credit_request chỉ tạo được qua /chat có người duyệt, không gọi trực tiếp")
     if not auth.allowed(b.tool, user.role):
         DENIED.labels(tool=b.tool, role=user.role).inc()
         raise HTTPException(403, f"vai trò {user.role} không có quyền dùng {b.tool}")
@@ -140,10 +144,11 @@ async def tools_call(b: ToolIn, user: auth.User = Depends(auth.current_user)):
                 raise HTTPException(404, f"MCP không có công cụ {b.tool}")
             result = await mcp_client.call(spec, b.args, user)
     except ToolError as e:
-        TOOL_CALLS.labels(b.tool, "error").inc()
         if str(e).upper().startswith("FORBIDDEN"):
             DENIED.labels(tool=b.tool, role=user.role).inc()
+            TOOL_CALLS.labels(b.tool, "denied").inc()
             raise HTTPException(403, str(e)[:300])
+        TOOL_CALLS.labels(b.tool, "error").inc()
         raise HTTPException(400, str(e)[:500])
     TOOL_CALLS.labels(b.tool, "ok").inc()
     return {"tool": b.tool, "result": result}

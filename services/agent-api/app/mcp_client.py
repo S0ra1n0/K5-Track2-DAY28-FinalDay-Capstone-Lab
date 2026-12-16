@@ -54,11 +54,11 @@ _cache: dict[str, Any] = {"t": 0.0, "specs": None}
 
 
 async def discover(user: auth.User | None = None) -> list[Spec]:
-    """Danh sách công cụ + schema. Dùng token nội bộ role=admin CHỈ để liệt kê (không gọi công cụ),
+    """Danh sách công cụ + schema. Dùng token nội bộ role=viewer (quyền thấp nhất; tools/list không lọc theo vai trò) CHỈ để liệt kê (không gọi công cụ),
     để viewer vẫn thấy tên/schema công cụ bị cấm và nhận được thông điệp TỪ CHỐI rõ ràng."""
     if _cache["specs"] and time.time() - _cache["t"] < 300:
         return _cache["specs"]
-    token = auth.issue("agent-api-discovery", "admin", ttl=60)
+    token = auth.issue("agent-api-discovery", "viewer", ttl=60)
     specs: list[Spec] = []
     errors: list[str] = []
     for server, url, headers in _endpoints(token):
