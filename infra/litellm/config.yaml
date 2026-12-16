@@ -27,6 +27,9 @@ litellm_settings:
   # hoặc thiếu khóa. Bật ở CP6 bằng cách thêm "langfuse" vào `success_callback`/`failure_callback`
   # (đã có LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_HOST trong env của service).
   callbacks: ["prometheus"]
+  # Langfuse (CP4): LiteLLM chỉ gửi trace nền; Langfuse chưa chạy thì chỉ ghi cảnh báo, không làm hỏng request.
+  success_callback: ["langfuse"]
+  failure_callback: ["langfuse"]
   # v1.111 mặc định đòi khóa ở /metrics/ (401). Prometheus của nhóm scrape không kèm khóa (pseudocode/06),
   # cổng chỉ bind 127.0.0.1 + mạng nội bộ và metrics không chứa bí mật -> mở. Nhớ scrape đúng `/metrics/`.
   require_auth_for_metrics_endpoint: false
@@ -34,3 +37,20 @@ litellm_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+
+# MCP gateway: 3 server sau MỘT endpoint /mcp. Client gửi JWT NGƯỜI DÙNG ở header `x-mcp-<server>-authorization`
+# (giá trị đầy đủ, vd. "Bearer <jwt>"); LiteLLM chuyển nguyên văn thành `Authorization` tới server tương ứng.
+# Authorization của client tới LiteLLM vẫn là virtual key. Mỗi MCP server tự verify JWT (không tin LiteLLM).
+mcp_servers:
+  data:
+    url: http://mcp-data:8000/mcp
+    transport: http
+    auth_type: authorization
+  knowledge:
+    url: http://mcp-knowledge:8000/mcp
+    transport: http
+    auth_type: authorization
+  actions:
+    url: http://mcp-actions:8000/mcp
+    transport: http
+    auth_type: authorization
