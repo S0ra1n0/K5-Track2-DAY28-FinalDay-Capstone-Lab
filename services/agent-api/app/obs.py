@@ -34,6 +34,14 @@ def init():
         log.warning("Langfuse init lỗi: %s", type(e).__name__)
 
 
+def flush():
+    try:
+        if _lf:
+            _lf.flush()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def shutdown():
     try:
         if _lf:
@@ -58,7 +66,9 @@ def trace_chat(user, thread_id: str, message: str):
                 name="chat", as_type="span", input={"message": message[:2000]}))
             t.config = {"callbacks": [CallbackHandler()]}
             ctx = ot.get_current_span().get_span_context()
-            if ctx.is_valid:
+            # LiteLLM nối span vào cùng trace nhưng ghi đè tên trace thành `litellm-acompletion`; mặc định TẮT
+            # để trace luôn tên `agent-chat` (bật bằng PROPAGATE_TRACEPARENT=1 nếu muốn gộp trace).
+            if ctx.is_valid and config.PROPAGATE_TRACEPARENT:
                 t.headers = {"traceparent": f"00-{ctx.trace_id:032x}-{ctx.span_id:016x}-01"}
     except Exception as e:  # noqa: BLE001
         log.warning("Langfuse trace lỗi: %s", type(e).__name__)

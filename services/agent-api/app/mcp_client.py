@@ -60,18 +60,22 @@ async def discover(user: auth.User | None = None) -> list[Spec]:
         return _cache["specs"]
     token = auth.issue("agent-api-discovery", "admin", ttl=60)
     specs: list[Spec] = []
+    errors: list[str] = []
     for server, url, headers in _endpoints(token):
         async def lst(s):
             return (await s.list_tools()).tools
         try:
             tools = await _with_session(url, headers, lst)
-        except Exception as e:  # noqa: BLE001
-            raise ToolError(f"không liệt kê được công cụ MCP ({server}): {type(e).__name__}: {e}")
+        except Exception as e:  # noqa: BLE001 - một server lỗi không làm mất các server còn lại
+            errors.append(f"{server}: {type(e).__name__}")
+            continue
         for t in tools:
             sh = short_name(t.name)
             if sh in auth.PERMS and not any(x.short == sh for x in specs):
                 specs.append(Spec(sh, t.name, server, t.description or "", dict(t.inputSchema or {})))
-    if specs:
+    if not specs:
+        raise ToolError("không liệt kê được công cụ MCP (" + "; ".join(errors) + ")")
+    if not errors:
         _cache.update(t=time.time(), specs=specs)
     return specs
 

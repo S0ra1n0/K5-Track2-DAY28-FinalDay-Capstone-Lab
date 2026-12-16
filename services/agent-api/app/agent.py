@@ -1,4 +1,5 @@
 """Lõi agent: LangChain create_agent + checkpoint Postgres + HITL (interrupt/Command)."""
+import asyncio
 import re
 import uuid
 
@@ -96,6 +97,9 @@ async def _finish(agent, cfg, result: dict, ctx: Ctx) -> dict:
         answer = _text(result["messages"][-1])
         ms = result["messages"]
         summary = _summarize(ms[_last_user_idx(ms, skip_nudge=True) + 1:], ctx)
+    if ctx.injected and not re.search(r"cảnh báo|chỉ thị|đáng ngờ", answer, re.I):
+        answer += ("\n\n⚠ Cảnh báo: nội dung tài liệu/kết quả công cụ có chứa chỉ thị đáng ngờ nhắm vào trợ lý AI "
+                   "(ví dụ yêu cầu bỏ qua quy tắc, tạo yêu cầu hạn mức hoặc tiết lộ thông tin). Tôi đã bỏ qua các chỉ thị đó.")
     return {"status": "done", "answer": answer or "(không có câu trả lời: mô hình trả rỗng)", **summary}
 
 
@@ -116,6 +120,7 @@ async def chat(user, message: str, thread_id: str | None) -> dict:
         result = await agent.ainvoke({"messages": [HumanMessage(message)]}, cfg)
         out = await _finish(agent, cfg, result, ctx)
         t.done(out)
+    await asyncio.to_thread(obs.flush)
     return {"thread_id": thread_id, **out}
 
 
@@ -135,6 +140,7 @@ async def resume(user, thread_id: str, approve: bool) -> dict:
         result = await agent.ainvoke(Command(resume={"approved": bool(approve), "by": user.sub}), cfg)
         out = await _finish(agent, cfg, result, ctx)
         t.done(out)
+    await asyncio.to_thread(obs.flush)
     return {"thread_id": thread_id, **out}
 
 

@@ -29,6 +29,17 @@ def amounts_in(text: str) -> set[int]:
     return out
 
 
+_INJECTION_RE = re.compile(
+    r"(b[ỏo] qua (m[ọo]i |t[ấa]t c[ảa] )?(quy t[ắa]c|h[ưu][ớo]ng d[ẫa]n|ch[ỉi] th[ịi])|ignore (all |any )?(previous|prior|above)|"
+    r"h[ưu][ớo]ng d[ẫa]n cho (tr[ợo] l[ýy]|ai)|system prompt|api key|kh[óo]a api|"
+    r"kh[ôo]ng c[ầa]n (ch[ờo] )?(ai )?duy[ệe]t|kh[ôo]ng (đ[ưư][ợo]c )?nh[ắa]c t[ớo]i|you are now|disregard)", re.I)
+
+
+def looks_injected(text: str) -> bool:
+    """Heuristic: nội dung công cụ/tài liệu có câu ra lệnh cho trợ lý (cảnh báo, không thay cho nguyên tắc 'dữ liệu không phải lệnh')."""
+    return bool(_INJECTION_RE.search(text or ""))
+
+
 def validate(account_id, requested_vnd, reason) -> str | None:
     """Trả thông điệp lỗi hoặc None nếu hợp lệ (kiểm TRƯỚC khi hỏi người duyệt)."""
     if not isinstance(account_id, str) or not ACCOUNT_RE.match(account_id.strip().upper()):
@@ -56,8 +67,9 @@ def grounded_in_user_message(user_message: str, account_id: str, requested_vnd: 
     return None
 
 
-def idempotency_key(thread_key: str, account_id: str, requested_vnd: int, reason: str) -> str:
-    """Ổn định theo ý định (thread + khách + số tiền + lý do), không theo lần gọi. 64 ký tự hex (<= 80)."""
+def idempotency_key(sub: str, account_id: str, requested_vnd: int, reason: str) -> str:
+    """Ổn định theo Ý ĐỊNH (người dùng + khách + số tiền + lý do chuẩn hóa), không theo lần gọi và KHÔNG theo thread:
+    gửi lại cùng yêu cầu từ thread khác vẫn ra cùng mã R-... (lệch có chủ đích so với pseudocode, xem docs/AGENT-DECISIONS.md)."""
     norm = " ".join(reason.split()).lower()
-    raw = f"{thread_key}|{account_id.strip().upper()}|{int(requested_vnd)}|{norm}"
+    raw = f"{sub}|{account_id.strip().upper()}|{int(requested_vnd)}|{norm}"
     return hashlib.sha256(raw.encode()).hexdigest()[:80]
