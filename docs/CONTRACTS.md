@@ -49,7 +49,7 @@ Tên tool đúng `docs/API-SPEC.md`. Kết quả là JSON object:
 | `get_document(doc_id)` | `{"doc_id","title","category","min_role","content"}`; không đủ quyền / không có → lỗi |
 | `create_credit_request(account_id, requested_vnd, reason, idempotency_key)` | `{"request_id","status","created","idempotent_replay"}` |
 
-Từ chối theo vai trò: tool trả lỗi MCP có thông điệp bắt đầu bằng `FORBIDDEN:` (và đếm metric). `request_id` = `R-<số>` suy **xác định từ `idempotency_key`** (vd. 8 chữ số đầu của int(sha256(key))), không dùng sequence.
+Từ chối theo vai trò: tool trả lỗi MCP có thông điệp bắt đầu bằng `FORBIDDEN:` (và đếm metric). `request_id` = `"R-" + str(int(sha256(idempotency_key.encode()).hexdigest(), 16) % 100000000).zfill(8)`, không dùng sequence. Bộ sinh dữ liệu dùng **cùng công thức** cho các yêu cầu mẫu (key mẫu dạng `seed-<số>`).
 
 **Qua LiteLLM `/mcp`**: tên server trong LiteLLM là `data`, `knowledge`, `actions`; Gateway ghi rõ dưới đây URL, header chuyển tiếp JWT và dạng tên tool LiteLLM trả về (`<server>-<tool>`) khi xong CP4. agent-api phải cấu hình được `MCP_MODE=litellm|direct` (direct = gọi thẳng 3 URL ở mục 1, cùng header `Authorization: Bearer <JWT>`), mặc định `litellm`; `tool_calls` luôn trả **tên ngắn**.
 
@@ -57,10 +57,14 @@ Từ chối theo vai trò: tool trả lỗi MCP có thông điệp bắt đầu 
 
 ## 5. Tài liệu chính sách và Qdrant
 
+Embed: `POST http://litellm:4000/v1/embeddings` model `embed`. Pipeline dùng virtual key `LITELLM_PIPELINE_KEY` (Data thêm vào `.env.example` với `# gen:prefix=sk-`; Gateway đăng ký trong `litellm-keys`, ngân sách 0.1 USD); mcp-knowledge dùng key do Gateway chọn.
+
 - Nguồn: `data/docs/*.json`, mỗi file một tài liệu `{"id","title","category","min_role","content"}`.
 - Qdrant collection `docs`: vector 384, cosine; payload `doc_id, title, category, min_role, content`; point id = UUID5(namespace URL, doc_id); payload index `doc_id`, `category`, `min_role`. Lọc vai trò bằng `filter.must: min_role ∈ allowed(role)` (viewer→[viewer]; analyst→[viewer, analyst]; admin/research→ cả 3; research chỉ đọc tài liệu).
 
 ## 6. Dữ liệu nguồn
+
+**Kafka/Debezium**: connector `vin-postgres-cdc`, plugin `pgoutput`, `publication.name=day28_publication`, `publication.autocreate.mode=disabled`, `topic.prefix=vin`, `snapshot.mode=initial`, key/value `org.apache.kafka.connect.json.JsonConverter` với `schemas.enable=false`, `tombstones.on.delete=true`. Message: key `{"id": "..."}`; value là envelope Debezium `{"before", "after", "source": {"ts_ms", …}, "op": "r|c|u|d", "ts_ms"}`; xóa sinh thêm tombstone (value null). Bronze lưu `topic, offset_id (= partition*10^12 + offset), key_id, op, after_json, source_ms`.
 
 Bộ sinh `data/generate.py`, seed `DATA_SEED` (mặc định 28), in sha256 của từng bảng; nạp vào Postgres `capstone` bằng vai trò admin (job một lần `data-seed`, idempotent: bỏ qua nếu bảng đã có dữ liệu). Bộ test **không** được biết trước ID: tự chọn khách bằng `/tools/call read_crm` hoặc SQL.
 
