@@ -92,6 +92,90 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # ===== Amy-Agent (CP5): sandbox-image, sandbox-runner, agent-api =====
+  # Job một lần: build image cố định cho sandbox (thẻ vin-day28/sandbox:1) để runner dùng, rồi thoát mã 0.
+  sandbox-image:
+    build:
+      context: ../images/sandbox
+    image: vin-day28/sandbox:1
+    command: ["python", "-I", "-c", "print('sandbox image ok')"]
+    network_mode: none
+    mem_limit: 64m
+    restart: "no"
+
+  # Chạy mã người dùng trong container tạm. RỦI RO: mount docker.sock (xem docs/SECURITY-NOTES.md).
+  sandbox-runner:
+    build:
+      context: ../services/sandbox-runner
+    image: vin-day28/sandbox-runner:1
+    environment:
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      SANDBOX_IMAGE: vin-day28/sandbox:1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [agents-net, sandbox-net]
+    mem_limit: 384m
+    depends_on:
+      sandbox-image:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  agent-api:
+    build:
+      context: ../services/agent-api
+    image: vin-day28/agent-api:1
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      ANALYST_PASSWORD: ${ANALYST_PASSWORD}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD}
+      LITELLM_URL: http://litellm:4000
+      LITELLM_AGENT_KEY: ${LITELLM_AGENT_KEY}
+      LLM_ALIAS: llm
+      MCP_MODE: ${MCP_MODE:-litellm} # litellm | direct (xem docs/CONTRACTS.md mục 4)
+      MCP_DATA_URL: http://mcp-data:8000/mcp
+      MCP_KNOWLEDGE_URL: http://mcp-knowledge:8000/mcp
+      MCP_ACTIONS_URL: http://mcp-actions:8000/mcp
+      RESEARCH_AGENT_URL: http://research-agent:8000
+      A2A_TOKEN: ${A2A_TOKEN}
+      SANDBOX_URL: http://sandbox-runner:8000
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN}
+      AGENT_DB_URL: postgresql://agent_state:${AGENT_DB_PASSWORD}@postgres:5432/agent
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse-web:3000}
+    ports:
+      - "127.0.0.1:28101:8000"
+    networks: [agents-net, obs-net]
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sandbox-runner:
+        condition: service_healthy
+      litellm-keys:
+        condition: service_completed_successfully
+      mcp-data:
+        condition: service_healthy
+      mcp-knowledge:
+        condition: service_healthy
+      mcp-actions:
+        condition: service_healthy
+      research-agent:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
   # --- Gateway CP4: 3 MCP server (tự verify JWT) + research-agent (A2A) ---
   mcp-data:
     build:
