@@ -47,3 +47,10 @@ Một instance `pgvector/pgvector:pg16`, `wal_level=logical`, `max_replication_s
 - `qdrant/qdrant:v1.20.3`, `QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY}`, cổng `127.0.0.1:28107->6333`, volume `qdrant-data`, mạng `core-net` + `agents-net`, `mem_limit: 1g`.
 - Healthcheck: image không có `curl`/`wget` nhưng **có `bash`**. Dùng `bash -c` mở `/dev/tcp/127.0.0.1/6333`, gửi `GET /readyz` và đòi dòng trạng thái `200`. `/readyz` không cần `api-key` (đã kiểm: `/collections` không key -> 401, `/readyz` -> 200). Nhờ vậy `docker compose ps` báo `healthy` thật, `make status`/wait-ready không phải chấp nhận "running".
 - Vẫn nên kiểm từ ngoài trong `make verify`: `GET /collections` không key phải 401, có key phải 200.
+
+## 5. CP2: bộ sinh, nạp dữ liệu, CDC
+
+- `data/generate.py` (stdlib, `random.Random(DATA_SEED)`, mặc định 28; mốc thời gian cố định 2026-12-10 nên không phụ thuộc đồng hồ) sinh 240 công ty (`C-1001..C-1240`, 8 vùng, sme 60% / mid 28% / enterprise 12%), 2400 đơn (`O-100001..`), 320 yêu cầu (`idempotency_key = seed-<1..320>`, id theo công thức `request_id` ở `docs/CONTRACTS.md`). Tiền là bội của 1.000.000. `credit_vnd` nằm trong trần phân khúc (có ~4% khách đúng bằng trần); `requested_vnd` chọn sao cho `requested_vnd` ≤ 20% hạn mức hiện tại và `credit_vnd + requested_vnd` vẫn ≤ trần. Seed 28 (requested_vnd tối đa 20% hạn mức): sha256 từng bảng in ra mỗi lần chạy, `evidence/cp2-cdc.txt`.
+- Job `data-seed` (image `data/Dockerfile`, `psycopg`) nạp bằng `COPY` qua vai trò `postgres` trong một transaction; idempotent: bỏ qua nếu `crm.accounts` đã có dòng; sau đó `setval('erp.credit_request_seq', max số của id)`.
+- Kafka KRaft 1 node (`kafka:9092`, không publish cổng), Debezium Connect `3.2.0.Final` (`127.0.0.1:28115`). `register-cdc` PUT `infra/connect/vin-postgres-cdc.json` (mật khẩu `cdc` thay vào lúc chạy, không nằm trong git). Topic 1 partition (offset = thứ tự duy nhất), `heartbeat.interval.ms=10000` để slot không phình khi bảng im lặng.
+- Muốn tiêm CDC thử: `UPDATE`/`DELETE` bằng vai trò `postgres` trong DB `capstone`; sự kiện hiện trên `vin.<schema>.<bảng>` sau chưa đến 1 giây.

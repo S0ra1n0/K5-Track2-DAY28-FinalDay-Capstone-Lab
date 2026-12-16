@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-06",
+  "title": "Danh mục bảng nguồn",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Postgres có ba bảng nguồn: crm.accounts (id dạng C-<số>, tên, vùng, phân khúc, trạng thái, hạn mức), erp.orders (id dạng O-<số>, khách, giá trị, trạng thái) và erp.credit_requests (id dạng R-<số>, khách, số tiền đề nghị, lý do, trạng thái, idempotency_key). Topic Kafka tương ứng: vin.crm.accounts, vin.erp.orders, vin.erp.credit_requests."
+}

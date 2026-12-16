@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-02",
+  "title": "Data contract và quarantine",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Mỗi lần chạy, bước contract thực hiện ít nhất 15 kiểm tra trên Silver: id duy nhất, chuỗi không rỗng, miền giá trị status và segment, số không âm, trần hạn mức theo phân khúc, khóa ngoại tồn tại, bảng không rỗng, tài liệu đủ trường. Vi phạm làm bước contract trả HTTP 422, Gold giữ nguyên phiên bản cũ, dòng vi phạm vào quarantine. Sau khi sửa nguồn thì công bố lại."
+}

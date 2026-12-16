@@ -1,0 +1,7 @@
+{
+  "id": "DOC-PRIVACY-03",
+  "title": "Lưu giữ dữ liệu",
+  "category": "privacy",
+  "min_role": "viewer",
+  "content": "Bronze giữ sự kiện CDC tối thiểu 12 tháng. Log hội thoại của trợ lý giữ 90 ngày. Dữ liệu cá nhân không được đưa vào log; tên công ty là dữ liệu doanh nghiệp, không phải dữ liệu cá nhân."
+}

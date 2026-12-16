@@ -1,0 +1,7 @@
+{
+  "id": "DOC-VENDOR-06",
+  "title": "Nhà cung cấp: xử lý khiếu nại",
+  "category": "vendor",
+  "min_role": "viewer",
+  "content": "Khiếu nại về nhà cung cấp được ghi nhận trong 1 ngày làm việc, phản hồi trong 5 ngày làm việc. Khiếu nại lặp lại quá 3 lần trong quý làm giảm điểm đánh giá."
+}

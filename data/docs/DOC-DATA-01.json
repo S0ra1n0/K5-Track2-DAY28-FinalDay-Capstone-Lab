@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-01",
+  "title": "Kiến trúc Lakehouse Bronze, Silver, Gold",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Dữ liệu đi từ Postgres qua Debezium vào Kafka, sau đó vào Bronze (mỗi sự kiện CDC một dòng, chỉ nối thêm), Silver (bản mới nhất theo khóa, bỏ dòng bị xóa) và Gold (account_facts, region_summary) lưu dạng Delta trên MinIO. Gold chỉ được công bố sang serving sau khi mọi kiểm tra contract đạt."
+}

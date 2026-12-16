@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-03",
+  "title": "Quy trình phê duyệt yêu cầu nâng hạn mức",
+  "category": "credit",
+  "min_role": "viewer",
+  "content": "Quy trình gồm 4 bước: (1) nhân viên có vai trò analyst hoặc admin lập yêu cầu; (2) hệ thống dừng ở trạng thái chờ duyệt, chưa ghi vào ERP; (3) một analyst hoặc admin khác với người lập duyệt yêu cầu (nguyên tắc bốn mắt: người tạo không được tự duyệt); (4) khi được duyệt, hệ thống ghi đúng một dòng yêu cầu ở trạng thái submitted vào ERP. Người dùng vai trò viewer không được lập và không được duyệt yêu cầu. Nếu bị từ chối, không có bản ghi nào được tạo."
+}

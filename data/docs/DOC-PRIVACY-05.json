@@ -1,0 +1,7 @@
+{
+  "id": "DOC-PRIVACY-05",
+  "title": "Nhật ký kiểm toán",
+  "category": "privacy",
+  "min_role": "viewer",
+  "content": "Mọi thao tác ghi (tạo yêu cầu nâng hạn mức, duyệt, từ chối) đều có nhật ký gồm người thực hiện, thời điểm, idempotency_key và kết quả. Hệ thống không cho phép tắt nhật ký kiểm toán."
+}

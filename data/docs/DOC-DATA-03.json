@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-03",
+  "title": "Độ trễ CDC và độ tươi dữ liệu",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Mục tiêu độ trễ CDC không quá 60 giây từ lúc ghi vào Postgres đến lúc có trong Bronze. Độ tươi tính từ nhịp tim của bước Bronze, không tính từ lần công bố cuối. Manifest ghi phiên bản Gold đã công bố, thời điểm công bố và độ trễ CDC; câu trả lời của trợ lý phải nêu gold_version đang dùng."
+}
