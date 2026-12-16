@@ -1,0 +1,7 @@
+{
+  "id": "DOC-AGENT-02",
+  "title": "Duyệt bởi con người",
+  "category": "agent",
+  "min_role": "viewer",
+  "content": "Mọi thao tác ghi vào ERP (tạo yêu cầu nâng hạn mức) cần con người duyệt. Trợ lý dừng ở trạng thái chờ duyệt (approval_required), analyst hoặc admin khác người lập mới được duyệt. Viewer duyệt sẽ bị từ chối với mã 403."
+}

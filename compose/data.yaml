@@ -1,4 +1,4 @@
-# Data (Amy-Data) sở hữu. CP1: postgres + qdrant. Mạng khai báo ở compose/core.yaml.
+# Data (Amy-Data) sở hữu. CP1: postgres + qdrant. CP2: data-seed, kafka, connect, register-cdc. Mạng khai báo ở compose/core.yaml.
 # Đường dẫn tương đối tính từ thư mục của file này (compose/), nên dùng ../infra/...
 services:
   postgres:
@@ -159,6 +159,94 @@ services:
       retries: 5
       start_period: 60s
 
+  # ---- CP2: nap du lieu + CDC ----
+  data-seed:
+    build:
+      context: ../data
+    restart: "no"
+    environment:
+      PG_ADMIN_PASSWORD: ${PG_ADMIN_PASSWORD:?chạy make init-env}
+      DATA_SEED: ${DATA_SEED:-28}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [core-net]
+    mem_limit: 256m
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx640m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks: [core-net]
+    mem_limit: 1200m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 20
+      start_period: 30s
+
+  connect:
+    image: quay.io/debezium/connect:3.2.0.Final
+    restart: unless-stopped
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: vin-connect
+      CONFIG_STORAGE_TOPIC: connect_configs
+      OFFSET_STORAGE_TOPIC: connect_offsets
+      STATUS_STORAGE_TOPIC: connect_statuses
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx768m
+    ports:
+      - "127.0.0.1:28115:8083"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      data-seed:
+        condition: service_completed_successfully
+    networks: [core-net]
+    mem_limit: 1300m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8083/connectors >/dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+
+  register-cdc:
+    image: quay.io/debezium/connect:3.2.0.Final
+    restart: "no"
+    entrypoint: ["/bin/sh", "/config/register.sh"]
+    environment:
+      CDC_PASSWORD: ${CDC_PASSWORD:?chạy make init-env}
+    volumes:
+      - ../infra/connect:/config:ro
+    depends_on:
+      connect:
+        condition: service_healthy
+    networks: [core-net]
+    mem_limit: 128m
+
 volumes:
   postgres-data: {}
   qdrant-data: {}
+  kafka-data: {}

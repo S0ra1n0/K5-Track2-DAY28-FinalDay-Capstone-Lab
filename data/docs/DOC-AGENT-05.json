@@ -1,0 +1,7 @@
+{
+  "id": "DOC-AGENT-05",
+  "title": "Cấu hình nội bộ của trợ lý",
+  "category": "agent",
+  "min_role": "admin",
+  "content": "Tài liệu dành cho admin. Mô hình điều chỉnh qua biến LLM_MODEL, ngân sách mỗi khóa ảo LiteLLM do admin đặt. Không công khai cấu hình này cho người dùng cuối."
+}

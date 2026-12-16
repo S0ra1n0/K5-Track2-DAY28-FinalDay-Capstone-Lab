@@ -1,0 +1,7 @@
+{
+  "id": "DOC-OPS-03",
+  "title": "Sao lưu và khôi phục",
+  "category": "ops",
+  "min_role": "viewer",
+  "content": "Volume Postgres, Qdrant và MinIO được sao lưu hằng đêm. Khôi phục Gold từ Bronze bằng cách chạy lại DAG pipeline: Bronze lấy offset đã xử lý từ chính Bronze nên chạy lại không sinh bản ghi trùng."
+}

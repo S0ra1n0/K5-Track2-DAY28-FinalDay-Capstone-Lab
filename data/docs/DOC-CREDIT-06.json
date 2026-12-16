@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-06",
+  "title": "Ngưỡng rủi ro nội bộ khi thẩm định hạn mức",
+  "category": "credit",
+  "min_role": "analyst",
+  "content": "Tài liệu nội bộ dành cho analyst. Khi thẩm định, ưu tiên xem xét: tỷ lệ đơn paid trên tổng đơn confirmed và paid từ 60% trở lên; không có đơn nào quá hạn thanh toán trên 30 ngày; mức nâng đề nghị không quá 20% hạn mức hiện tại. Khách sme đã ở mức trên 360 triệu cần ghi chú lý do kinh doanh cụ thể. Yêu cầu trên 1.000.000.000 VND được admin rà soát lại sau khi duyệt, nhưng không chặn việc ghi nhận."
+}

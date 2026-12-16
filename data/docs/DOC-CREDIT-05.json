@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-05",
+  "title": "Thời hạn xử lý và trạng thái yêu cầu",
+  "category": "credit",
+  "min_role": "viewer",
+  "content": "Trạng thái của yêu cầu nâng hạn mức: submitted (đã gửi, chờ xử lý), approved (đã chấp thuận), rejected (từ chối). Thời hạn xử lý chuẩn là 2 ngày làm việc kể từ lúc submitted. Mỗi khách chỉ được có tối đa 1 yêu cầu submitted tại một thời điểm. Yêu cầu quá 5 ngày làm việc chưa xử lý được nhắc lên analyst phụ trách."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "DOC-OPS-02",
+  "title": "Giám sát và cảnh báo",
+  "category": "ops",
+  "min_role": "viewer",
+  "content": "Các chỉ số Prometheus quan trọng: độ trễ CDC, số dòng quarantine, số lần contract rớt, số lần từ chối do phân quyền. Bảng điều khiển Grafana hiển thị các chỉ số này; cảnh báo kích hoạt khi độ trễ CDC vượt 60 giây trong 5 phút liên tục."
+}
