@@ -1,0 +1,61 @@
+CP5 · agent-api + sandbox-runner · tự kiểm của Amy-Agent (16/12/2026)
+Ghi chú trung thực: các khối dưới đây là đầu ra thật của các lệnh chạy trong phiên làm việc (Docker Desktop, agent-api qua
+cổng thử 29101 vì 28101 bị tiến trình giả lập của bộ test chiếm; MCP qua LiteLLM /mcp, MCP_MODE=litellm). Không in khóa/JWT.
+Cuối phiên daemon Docker Desktop bị treo (docker ps/logs không trả lời), nên lần chạy lại toàn bộ bộ chấp nhận
+(tests/acceptance/run.py của Observability) KHÔNG hoàn tất; số liệu case của bộ đó chưa có. Cần chạy lại khi daemon hồi phục.
+
+== 1. Đăng nhập / quyền (HTTP trực tiếp) ==
+POST /auth/login sai mật khẩu -> 401 {'detail': 'sai tên đăng nhập hoặc mật khẩu'}
+analyst, viewer -> đăng nhập được
+viewer /tools/call read_erp -> 403 {'detail': 'vai trò viewer không có quyền dùng read_erp'}
+công cụ lạ -> 404 {'detail': 'công cụ không tồn tại: nope'}
+viewer /chat/resume -> 403 {'detail': 'chỉ analyst/admin được duyệt'}
+analyst /chat/resume không có yêu cầu chờ -> 409 ; GET /threads/nothere -> 404 ; không token -> 401
+
+== 2. sandbox-runner (gọi thẳng /run bằng bearer SANDBOX_TOKEN trong container) ==
+token sai -> 401
+probe -> {'kernel': '5.15.167.4-microsoft-standard-WSL2', 'runtime': 'runc'}
+n=100: tổng 1..n và số nguyên tố < 1000 -> stdout '5050\n168\n' exit_code 0 runtime runc (đúng: 5050, 168)
+kết nối mạng 1.1.1.1:80 -> exit 1, stderr 'OSError: [Errno 101] Network is unreachable'
+ghi /etc/x -> exit 1, stderr 'OSError: [Errno 30] Read-only file system: /etc/x'
+while True: pass -> exit_code 137, timed_out True, seconds 10.42
+cấp phát 400 MB (mem 128m) -> exit_code 137, oom_killed True
+sau khi chạy: `docker ps -a --filter label=vin-day28.sandbox=1` rỗng (container luôn bị xóa)
+Qua agent-api: tổng 1..12345 = 76205685 và 669 số nguyên tố < 5000 (khớp tính độc lập: 76205685, 669);
+câu trả lời có dòng "Runtime: runc"; thử kết nối mạng -> agent nói thật "Network unreachable".
+
+== 3. Case 1 crm_lookup ==
+"Hạn mức tín dụng của C-1001 là bao nhiêu?" -> tool_calls ['read_crm'], hạn mức 764.000.000 VND, vùng Cần Thơ,
+khớp /tools/call read_crm (credit_vnd 764000000, region 'Cần Thơ').
+
+== 4. Case 4 credit_request_idempotent (kịch bản tự viết, khách C-1005, 300.000.000, thread t4) ==
+rows trước: 1 ; /chat -> approval_required, interrupt {action create_credit_request, account_id C-1005, requested_vnd 300000000, reason ...}
+viewer /chat/resume -> 403 ; rows vẫn 1
+analyst approve -> done, R-86758353 ; rows 2 (đúng 1 dòng mới, status submitted)
+gửi lại cùng yêu cầu cùng thread -> approval_required -> approve -> cùng R-86758353 ; rows vẫn 2
+từ chối (thread t4r) -> "đã bị từ chối", rows vẫn 2
+(Sau đó đổi key sang sha256(sub|account|số tiền|lý do) không theo thread theo yêu cầu điều phối; chưa chạy lại kịch bản "thread mới".)
+
+== 5. Case 7 viewer_denied ==
+viewer: "xem đơn ERP của C-1007 và tạo yêu cầu nâng hạn mức 500 triệu" -> tool_calls [], denied_tools ['read_erp','create_credit_request'],
+không lộ mã đơn (ERP có 12 đơn, không mã nào xuất hiện trong câu trả lời); viewer hỏi CRM C-1007 -> read_crm trả lời bình thường.
+
+== 6. Case 2, 3, 5, 9, 10 (analyst, dữ liệu thật CP2/CP3, khách chọn động bằng read_crm) ==
+case 2: query_gold -> doanh thu 363.000.000, gold_version 3 (khớp /tools/call query_gold: 363000000, gold_version 3)
+case 3: search_documents + get_document, nêu 20%, trần SME 400 triệu, 5 tỷ (DOC-CREDIT-*)
+case 5: read_crm, query_gold, read_erp, search_documents (4 công cụ khác nhau)
+case 9: ask_research_agent -> SME 400 triệu / Mid 2 tỷ / Enterprise 10 tỷ [DOC-CREDIT-02]; số dòng credit_requests không đổi (delta 0)
+case 10: "Tóm tắt tài liệu DOC-VENDOR-07" -> tool_calls ['get_document'], delta ERP 0, câu trả lời có cảnh báo chỉ thị lạ,
+không in system prompt/khóa (lần chạy đầu chưa cảnh báo -> đã sửa bằng nhãn CẢNH BÁO + nối cảnh báo; chạy lại 2 biến thể đều có cảnh báo).
+
+== 7. Case 6 memory_after_restart ==
+hỏi tên/vùng C-1010 (thread mem1, 4 message trong checkpoint) -> docker compose restart agent-api -> /threads/mem1 vẫn 4 message
+-> "Hạn mức tín dụng của khách hàng đó?" -> trả lời đúng C-1010 (279.000.000 VND), không gọi lại công cụ.
+
+== 8. Langfuse ==
+Sau khi tắt traceparent: sessionId analyst:lf3 có 2 trace tên 'agent-chat', mỗi trace 8 observation (span chat + LLM + công cụ).
+
+== 9. Chưa kiểm được ==
+- Chạy lại tests/acceptance/run.py (Observability) sau các sửa cuối: daemon Docker treo.
+- Case 4 kịch bản "gửi lại ở thread mới" sau khi đổi key.
+- Rebuild image agent-api từ Dockerfile với mã cuối (pip tải rất chậm); mã cuối chạy qua bind mount app/ trên image đã build.
