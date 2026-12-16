@@ -83,6 +83,7 @@ services:
     environment:
       <<: *langfuse-env
       HOSTNAME: 0.0.0.0
+      NODE_OPTIONS: --max-old-space-size=1280 # mặc định ~760 MB làm web chết 'heap out of memory' (xem submission/errors/observability.md)
       PORT: "3000"
       NEXTAUTH_URL: http://localhost:28109
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?}
@@ -100,7 +101,7 @@ services:
     ports:
       - "127.0.0.1:28109:3000"
     networks: [obs-net, core-net]
-    mem_limit: 1536m
+    mem_limit: 2g
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/public/health || exit 1"]
       interval: 10s
@@ -119,10 +120,11 @@ services:
     environment:
       <<: *langfuse-env
       PORT: "3030"
+      NODE_OPTIONS: --max-old-space-size=1024
     networks: [obs-net, core-net]
-    mem_limit: 1g
+    mem_limit: 1536m
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3030/api/health || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://$(hostname):3030/api/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 30

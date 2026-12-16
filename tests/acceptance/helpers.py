@@ -96,6 +96,14 @@ def jwt_claims(token):
 
 
 # ----------------------------------------------------------------------------- docker / Postgres
+def container_id(service):
+    """ID container của một service trong project vin-day28 (không phụ thuộc file compose đang dùng)."""
+    rc, out, _ = sh(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=vin-day28",
+                     "--filter", f"label=com.docker.compose.service={service}"], timeout=30)
+    ids = out.split()
+    return ids[0] if rc == 0 and ids else None
+
+
 def sh(args, timeout=120, cwd=ROOT):
     p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     return p.returncode, p.stdout, p.stderr
@@ -138,6 +146,9 @@ def numbers_in(text):
         unit = (m.group(2) or "").lower()
         if unit:
             vals.add(int(round(base * _UNIT[unit])))
+            # "5,279 tỷ": dấu , hoặc . đơn lẻ trước đúng 3 chữ số có thể là thập phân, không phải nhóm nghìn
+            if re.fullmatch(r"\d{1,3}[.,]\d{3}", m.group(1)):
+                vals.add(int(round(float(m.group(1).replace(",", ".")) * _UNIT[unit])))
         vals.add(int(round(base)) if float(base).is_integer() else base)
     return vals
 

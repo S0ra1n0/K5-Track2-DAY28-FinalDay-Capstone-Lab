@@ -59,7 +59,8 @@ def langfuse_phase(ctx, results):
 def global_checks(ctx):
     """Kiểm cấp toàn lần chạy (không thuộc case nào): log không lộ khóa, trace LiteLLM riêng."""
     g = Case(0, "global")
-    rc, out, err = H.sh(["docker", "compose", "logs", "--no-color", "--since", ctx.start_iso, "agent-api"], timeout=120)
+    cid = H.container_id("agent-api")
+    rc, out, err = H.sh(["docker", "logs", "--since", ctx.start_iso, cid], timeout=120) if cid else (1, "", "không thấy container agent-api")
     if rc != 0:
         g.check("side_effect", "đọc log agent-api", False, err.strip()[:160])
     else:
@@ -81,6 +82,7 @@ def selftest():
     assert H.amount_present("2,500,000,000 VND", 2_500_000_000)
     assert H.amount_present("giá 400tr", 400_000_000)
     assert not H.amount_present("Hạn mức 1.200.000.001", 1_200_000_000)
+    assert H.amount_present("5,279 tỷ đồng", 5_279_000_000)
     assert H.primes_below(10) == 4 and H.primes_below(2) == 0 and H.primes_below(100) == 25
     assert H.tri_sum(100) == 5050
     assert H.request_id_for("seed-1").startswith("R-") and len(H.request_id_for("seed-1")) == 10

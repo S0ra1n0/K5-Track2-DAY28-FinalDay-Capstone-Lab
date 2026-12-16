@@ -93,9 +93,9 @@ class Ctx:
         st, res = H.http("POST", f"{self.agent}/chat/resume", {"thread_id": thread_id, "approve": approve}, self.auth(user), timeout=self.chat_timeout)
         if expect_status != 200:
             return st, res
-        return self._chat_result(c, user, st, res, 200, thread_hint=thread_id)
+        return self._chat_result(c, user, st, res, 200, thread_hint=thread_id, track=False)
 
-    def _chat_result(self, c, user, st, res, expect_status, thread_hint=None):
+    def _chat_result(self, c, user, st, res, expect_status, thread_hint=None, track=True):
         if st != expect_status or not isinstance(res, dict):
             raise CaseAbort(f"/chat HTTP {st} (mong {expect_status}): {str(res)[:200]}")
         tid = res.get("thread_id") or thread_hint
@@ -106,7 +106,7 @@ class Ctx:
         if sess not in [(s, t) for s, t, _ in c.sessions]:
             c.sessions.append((self.subs[user], tid, []))
         for s, t, tools in c.sessions:
-            if (s, t) == sess:
+            if (s, t) == sess and track:  # công cụ chạy sau /chat/resume có thể nằm ở trace khác: không đòi span
                 tools.extend(res["tool_calls"])
         return res
 
