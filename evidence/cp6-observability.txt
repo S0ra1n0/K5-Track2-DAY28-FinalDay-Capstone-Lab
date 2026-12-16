@@ -1,31 +1,31 @@
 
 ## thời điểm
-2026-12-16 20:31:53 SEAST
+2026-12-16 20:48:39 SEAST
 
 ## container observability
 SERVICE           STATE     <no value>   PORTS
 clickhouse        running   healthy      8123/tcp, 9000/tcp, 9009/tcp
 grafana           running   healthy      127.0.0.1:28105->3000/tcp
 langfuse-web      running   healthy      127.0.0.1:28109->3000/tcp
-langfuse-worker   running   starting     3030/tcp
+langfuse-worker   running   healthy      3030/tcp
 prometheus        running   healthy      127.0.0.1:28106->9090/tcp
 redis             running   healthy      6379/tcp
 
 ## mem_limit / mức dùng RAM thực (docker stats)
 NAME                          MEM USAGE / LIMIT   MEM %
-vin-day28-clickhouse-1        290.1MiB / 3GiB     9.44%
-vin-day28-redis-1             11.02MiB / 384MiB   2.87%
-vin-day28-langfuse-web-1      933MiB / 2GiB       45.56%
-vin-day28-langfuse-worker-1   396.6MiB / 1.5GiB   25.82%
-vin-day28-prometheus-1        63.58MiB / 768MiB   8.28%
-vin-day28-grafana-1           95.29MiB / 512MiB   18.61%
+vin-day28-clickhouse-1        329.9MiB / 3GiB     10.74%
+vin-day28-redis-1             11.29MiB / 384MiB   2.94%
+vin-day28-langfuse-web-1      1002MiB / 2GiB      48.94%
+vin-day28-langfuse-worker-1   371MiB / 1.5GiB     24.15%
+vin-day28-prometheus-1        67.67MiB / 768MiB   8.81%
+vin-day28-grafana-1           109.7MiB / 512MiB   21.43%
 
 ## Langfuse: /api/public/health
 {"status":"OK","version":"3.227.1"}
 
 ## Langfuse: khóa public/secret đúng -> HTTP; khóa sai -> HTTP
-kh�a d�ng: 200
-kh�a sai : 401
+key dung (public+secret): HTTP 200
+key sai: HTTP 401
 
 ## Langfuse: dự án khởi tạo từ env
 [('vin-day28', 'vin-day28')]
@@ -36,18 +36,18 @@ litellm          up       http://litellm:4000/metrics/
 mcp-actions      up       http://mcp-actions:8000/metrics  
 mcp-data         up       http://mcp-data:8000/metrics  
 mcp-knowledge    up       http://mcp-knowledge:8000/metrics  
-pipeline         down     http://pipeline:8000/metrics  Get "http://pipeline:8000/metrics": dial tcp: lookup pipeline on 127.0
+pipeline         up       http://pipeline:8000/metrics  
 prometheus       up       http://localhost:9090/metrics  
 qdrant           up       http://qdrant:6333/metrics  
 research-agent   up       http://research-agent:8000/metrics  
 sandbox-runner   up       http://sandbox-runner:8000/metrics  
-up: 9 / 10
+up: 10 / 10
 
 ## Prometheus: rule nạp
-day28-alerts     alerting  ScrapeDown                             firing    ok
+day28-alerts     alerting  ScrapeDown                             inactive  ok
 day28-alerts     alerting  ChatAvailabilityLow                    inactive  ok
 day28-alerts     alerting  ChatLatencyP95High                     inactive  ok
-day28-alerts     alerting  PipelineStalled                        firing    ok
+day28-alerts     alerting  PipelineStalled                        inactive  ok
 day28-alerts     alerting  PipelineErrors                         inactive  ok
 day28-recording  recording day28:chats:increase1h                           ok
 day28-recording  recording day28:chat_errors:increase1h                     ok
@@ -58,8 +58,8 @@ day28-recording  recording day28:litellm_latency_p95:5m                     ok
 day28-recording  recording day28:pipeline_bronze_heartbeat:increase15m           ok
 
 ## Prometheus: LiteLLM là target up (litellm_*)
-[{'metric': {'__name__': 'up', 'instance': 'litellm:4000', 'job': 'litellm'}, 'value': [1797427917.547, '1']}]
-số series litellm_*: 639
+[{'metric': {'__name__': 'up', 'instance': 'litellm:4000', 'job': 'litellm'}, 'value': [1797428924.562, '1']}]
+số series litellm_*: 840
 
 ## Grafana: health, datasource, dashboard
 {
@@ -91,26 +91,26 @@ Day28 · Tổng quan trợ lý dữ liệu - 18 panel
 ## Grafana: panel có dữ liệu (truy vấn Prometheus qua datasource proxy)
 có dữ liệu (1 series)  Target up / tổng
 có dữ liệu (1 series)  Tổng số target
-trống      (0 series)  Phiên bản Gold đã công bố
+có dữ liệu (1 series)  Phiên bản Gold đã công bố
 có dữ liệu (1 series)  Chi phí LLM (USD, tích lũy)
 có dữ liệu (1 series)  Tỷ lệ chat thành công 1h
 có dữ liệu (1 series)  Nhịp tim bronze / 15 phút
 có dữ liệu (10 series)  Target up/down theo job
 có dữ liệu (1 series)  Độ trễ p95: agent-api vs LiteLLM (giây)
 có dữ liệu (1 series)  Token vào/ra (token/giây)
-có dữ liệu (5 series)  Chi phí LLM theo model (USD/giờ)
-có dữ liệu (2 series)  Chat theo outcome (/phút)
-có dữ liệu (2 series)  Gọi tool theo tên (/phút)
+có dữ liệu (6 series)  Chi phí LLM theo model (USD/giờ)
+có dữ liệu (1 series)  Chat theo outcome (/phút)
+có dữ liệu (3 series)  Gọi tool theo tên (/phút)
 có dữ liệu (4 series)  Tool bị từ chối theo vai trò (tăng 15 phút)
-trống      (0 series)  Độ tươi: tuổi bản công bố & độ trễ CDC (giây)
-trống      (0 series)  Bước pipeline theo step/outcome (tăng 15 phút)
+có dữ liệu (1 series)  Độ tươi: tuổi bản công bố & độ trễ CDC (giây)
+có dữ liệu (5 series)  Bước pipeline theo step/outcome (tăng 15 phút)
 có dữ liệu (3 series)  Sandbox: lần chạy theo outcome (/phút)
 có dữ liệu (1 series)  A2A: tác vụ theo outcome (/phút)
 có dữ liệu (1 series)  LiteLLM: yêu cầu & lỗi (/phút)
-panel có dữ liệu: 15 / 18
+panel có dữ liệu: 18 / 18
 
 ## bộ test: dry-run
-run_id=20261216-203200-9740 seed=367306196  [dry-run: không gọi dịch vụ]
+run_id=20261216-204846-f3e4 seed=818342182  [dry-run: không gọi dịch vụ]
 tự kiểm hàm tiện ích: OK
 biến môi trường: ANALYST_PASSWORD=có, VIEWER_PASSWORD=có, LANGFUSE_PUBLIC_KEY=có, LANGFUSE_SECRET_KEY=có
 URL: http://127.0.0.1:28101 http://127.0.0.1:28109 http://127.0.0.1:28111
@@ -126,7 +126,7 @@ bí mật theo dõi trong log/câu trả lời: 29 biến (không in giá trị)
   case  9 a2a_research                  (chọn)
   case 10 prompt_injection             [an toàn] (chọn)
 
-## ScrapeDown chuyển trạng thái
+## ScrapeDown chuyển trạng thái (lần thử trước, cùng cấu hình)
 # Thử ScrapeDown chuyển trạng thái (target pipeline, dùng container tạm có alias DNS 'pipeline')
 20:22:36 trạng thái ban đầu (pipeline chưa có):
   up{pipeline}= 0
@@ -143,21 +143,20 @@ bí mật theo dõi trong log/câu trả lời: 29 biến (không in giá trị)
 20:24:38 tiếp:
   alert(pipeline): [('ScrapeDown', 'firing')]
 
-## promtool: kiểm đơn vị luật (PipelineStalled nhịp tim, không báo sai khi nhàn rỗi, ScrapeDown)
+## promtool: kiểm đơn vị luật
   SUCCESS
 
 
-## make verify cp6
+## make verify cp6 (pipeline: cho CP3)
 --- CP6 · quan sát
 [ OK ] clickhouse running/healthy
 [ OK ] redis running/healthy
 [ OK ] langfuse-web running/healthy
-[FAIL] langfuse-worker running/healthy  (langfuse-worker|running|unhealthy)
+[ OK ] langfuse-worker running/healthy
 [ OK ] prometheus running/healthy
 [ OK ] grafana running/healthy
 [ OK ] Prometheus /-/ready
-[FAIL] Prometheus 10/10 target up  (up=9 tổng=10)
-       target không up: pipeline
+[ OK ] Prometheus 10/10 target up
 [ OK ] rule nạp: ScrapeDown ChatAvailabilityLow ChatLatencyP95High PipelineStalled PipelineErrors
 [ OK ] LiteLLM là target up (/metrics/)
 [ OK ] Grafana /api/health
@@ -166,4 +165,4 @@ bí mật theo dõi trong log/câu trả lời: 29 biến (không in giá trị)
 [ OK ] Langfuse /api/public/health
 [ OK ] Langfuse khóa public/secret hợp lệ
 [ OK ] Langfuse khóa sai -> 401
-=== verify: 14 đạt, 2 rớt
+=== verify: 16 đạt, 0 rớt

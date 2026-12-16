@@ -80,6 +80,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     environment:
       <<: *langfuse-env
       HOSTNAME: 0.0.0.0
@@ -117,6 +121,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     environment:
       <<: *langfuse-env
       PORT: "3030"

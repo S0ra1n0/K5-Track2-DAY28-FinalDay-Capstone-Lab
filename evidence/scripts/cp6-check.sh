@@ -15,15 +15,15 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
 say "Langfuse: /api/public/health"
 curl -s http://127.0.0.1:28109/api/public/health; echo
 say "Langfuse: khóa public/secret đúng -> HTTP; khóa sai -> HTTP"
-curl -s -o /dev/null -w 'khóa đúng: %{http_code}\n' -u "$LF_PK:$LF_SK" 'http://127.0.0.1:28109/api/public/traces?limit=1'
-curl -s -o /dev/null -w 'khóa sai : %{http_code}\n' -u "$LF_PK:sai" 'http://127.0.0.1:28109/api/public/traces?limit=1'
+curl -s -o /dev/null -w 'key dung (public+secret): HTTP %{http_code}\n' -u "$LF_PK:$LF_SK" 'http://127.0.0.1:28109/api/public/traces?limit=1'
+curl -s -o /dev/null -w 'key sai: HTTP %{http_code}\n' -u "$LF_PK:sai" 'http://127.0.0.1:28109/api/public/traces?limit=1'
 say "Langfuse: dự án khởi tạo từ env"
 curl -s -u "$LF_PK:$LF_SK" http://127.0.0.1:28109/api/public/projects | "$PY" -c "import sys,json;d=json.load(sys.stdin);print([(p['id'],p['name']) for p in d['data']])"
 say "Prometheus: target (job, health, lỗi)"
 curl -s $P/api/v1/targets | "$PY" -c "
 import sys,json
 d=json.load(sys.stdin)['data']['activeTargets']
-for t in sorted(d,key=lambda t:t['labels']['job']): print(f\"{t['labels']['job']:<16} {t['health']:<8} {t['scrapeUrl']}  {t['lastError'][:70]}\")
+for t in sorted(d,key=lambda t:t['labels']['job']): print(f\"{t['labels']['job']:<16} {t['health']:<8} {t['scrapeUrl']}  {t['lastError'][:70]}{'  <- cho CP3 (pipeline chua co)' if t['labels']['job']=='pipeline' and t['health']!='up' else ''}\")
 print('up:',sum(t['health']=='up' for t in d),'/',len(d))"
 say "Prometheus: rule nạp"
 curl -s $P/api/v1/rules | "$PY" -c "
