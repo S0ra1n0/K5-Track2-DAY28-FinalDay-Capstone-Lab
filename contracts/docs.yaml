@@ -1,0 +1,27 @@
+# Data contract cho tài liệu chính sách (Silver `documents`). Cùng cách chạy với silver.yaml.
+apiVersion: v3.0.2
+kind: DataContract
+id: vin-day28-docs
+name: Tài liệu chính sách
+version: 1.0.0
+status: active
+description:
+  purpose: Chỉ tài liệu đủ trường, đúng vai trò/nhóm mới được nhúng vào Qdrant.
+schema:
+  - name: documents
+    physicalName: silver/documents
+    quality:
+      - {name: documents_not_empty, type: sql, description: có ít nhất một tài liệu, severity: error, mustBe: 0,
+         query: "SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 0 END FROM documents"}
+      - {name: documents_id_unique, type: sql, description: id duy nhất, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE id IN (SELECT id FROM documents GROUP BY id HAVING count(*) > 1)"}
+      - {name: documents_id_format, type: sql, description: "id dạng DOC-<NHÓM>-<NN>", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE id IS NULL OR NOT regexp_matches(id, '^DOC-[A-Z]+-[0-9]+$')"}
+      - {name: documents_title_not_blank, type: sql, description: title không rỗng, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE title IS NULL OR trim(title) = ''"}
+      - {name: documents_content_not_blank, type: sql, description: content không rỗng, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE content IS NULL OR trim(content) = ''"}
+      - {name: documents_category_domain, type: sql, description: category hợp lệ, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE category IS NULL OR category NOT IN ('credit','order','data','ops','privacy','agent','vendor')"}
+      - {name: documents_min_role_domain, type: sql, description: "min_role thuộc viewer|analyst|admin", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM documents WHERE min_role IS NULL OR min_role NOT IN ('viewer','analyst','admin')"}
