@@ -59,6 +59,106 @@ services:
       retries: 20
       start_period: 5s
 
+  # ---- CP3: pipeline (Bronze -> Silver -> contract -> Gold -> publish, tài liệu -> Qdrant) ----
+  pipeline:
+    build:
+      context: ../services/pipeline
+    image: vin-day28/pipeline:latest
+    restart: unless-stopped
+    environment:
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN:?chạy make init-env}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_ENDPOINT: http://minio:9000
+      KAFKA_BOOTSTRAP: kafka:9092
+      PG_DSN: postgresql://ingest:${INGEST_DB_PASSWORD}@postgres:5432/capstone
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      LITELLM_URL: http://litellm:4000
+      LITELLM_PIPELINE_KEY: ${LITELLM_PIPELINE_KEY:-}
+      DOCS_DIR: /data/docs
+      CONTRACTS_DIR: /contracts
+    volumes:
+      - ../data/docs:/data/docs:ro
+      - ../contracts:/contracts:ro
+    ports:
+      - "127.0.0.1:28116:8000"
+    networks: [core-net, agents-net]
+    mem_limit: 2g
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # Job một lần: migrate DB `airflow` (vai trò airflow) + tạo user admin. Idempotent.
+  airflow-init:
+    image: apache/airflow:2.11.1-python3.11
+    restart: "no"
+    environment: &airflow-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@postgres:5432/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?chạy make init-env}
+      AIRFLOW__API__AUTH_BACKENDS: airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session
+      AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: "30"
+      AIRFLOW__CORE__PARALLELISM: "8"
+      PIPELINE_URL: http://pipeline:8000
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN:?chạy make init-env}
+      _AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?chạy make init-env}
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        airflow db migrate &&
+        (airflow users create --role Admin --username admin --password "$${_AIRFLOW_ADMIN_PASSWORD}" --firstname Data --lastname Admin --email admin@vin-day28.invalid || true)
+    networks: [core-net]
+    mem_limit: 1g
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  airflow:
+    image: apache/airflow:2.11.1-python3.11
+    restart: unless-stopped
+    command: webserver
+    environment: *airflow-env
+    volumes:
+      - ../dags:/opt/airflow/dags:ro
+    ports:
+      - "127.0.0.1:28102:8080"
+    networks: [core-net]
+    mem_limit: 1800m
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  airflow-scheduler:
+    image: apache/airflow:2.11.1-python3.11
+    restart: unless-stopped
+    command: scheduler
+    environment: *airflow-env
+    volumes:
+      - ../dags:/opt/airflow/dags:ro
+    networks: [core-net]
+    mem_limit: 1800m
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
+
 volumes:
   postgres-data: {}
   qdrant-data: {}

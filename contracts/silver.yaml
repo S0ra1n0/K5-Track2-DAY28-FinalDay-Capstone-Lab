@@ -1,0 +1,60 @@
+# Data contract (kiểu ODCS v3) cho lớp Silver. Mỗi check là SQL (DuckDB) trả SỐ DÒNG VI PHẠM; đạt khi = mustBe (0).
+# Bảng khả dụng trong SQL: accounts, orders, credit_requests (Silver). Vi phạm -> HTTP 422, quarantine, Gold giữ nguyên.
+apiVersion: v3.0.2
+kind: DataContract
+id: vin-day28-silver
+name: Silver CRM/ERP
+version: 1.0.0
+status: active
+description:
+  purpose: Chặn dữ liệu sai đi tiếp vào Gold và serving.account_features.
+  limitations: Trần hạn mức theo phân khúc (sme 400 triệu, mid 2 tỷ, enterprise 10 tỷ) kiểm ở đây, không CHECK trong Postgres.
+schema:
+  - name: accounts
+    physicalName: silver/accounts
+    quality:
+      - {name: accounts_not_empty, type: sql, description: bảng không rỗng, severity: error, mustBe: 0,
+         query: "SELECT CASE WHEN count(*) = 0 THEN 1 ELSE 0 END FROM accounts"}
+      - {name: accounts_id_unique, type: sql, description: id duy nhất, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE id IN (SELECT id FROM accounts GROUP BY id HAVING count(*) > 1)"}
+      - {name: accounts_id_format, type: sql, description: "id dạng C-<số>", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE id IS NULL OR NOT regexp_matches(id, '^C-[0-9]+$')"}
+      - {name: accounts_name_not_blank, type: sql, description: tên không rỗng, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE display_name IS NULL OR trim(display_name) = ''"}
+      - {name: accounts_region_not_blank, type: sql, description: vùng không rỗng, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE region IS NULL OR trim(region) = ''"}
+      - {name: accounts_segment_domain, type: sql, description: "segment thuộc sme|mid|enterprise", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE segment IS NULL OR segment NOT IN ('sme','mid','enterprise')"}
+      - {name: accounts_status_domain, type: sql, description: "status thuộc active|paused|pending", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE status IS NULL OR status NOT IN ('active','paused','pending')"}
+      - {name: accounts_credit_non_negative, type: sql, description: hạn mức >= 0, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE credit_vnd IS NULL OR credit_vnd < 0"}
+      - {name: accounts_credit_within_segment_ceiling, type: sql,
+         description: "hạn mức không vượt trần phân khúc: sme 400 triệu, mid 2 tỷ, enterprise 10 tỷ", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM accounts WHERE credit_vnd > CASE segment WHEN 'sme' THEN 400000000 WHEN 'mid' THEN 2000000000 WHEN 'enterprise' THEN 10000000000 ELSE 0 END"}
+  - name: orders
+    physicalName: silver/orders
+    quality:
+      - {name: orders_id_unique, type: sql, description: id duy nhất, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM orders WHERE id IN (SELECT id FROM orders GROUP BY id HAVING count(*) > 1)"}
+      - {name: orders_id_not_blank, type: sql, description: id không rỗng, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM orders WHERE id IS NULL OR trim(id) = ''"}
+      - {name: orders_status_domain, type: sql, description: "status thuộc draft|confirmed|paid", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM orders WHERE status IS NULL OR status NOT IN ('draft','confirmed','paid')"}
+      - {name: orders_amount_non_negative, type: sql, description: số tiền >= 0, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM orders WHERE amount_vnd IS NULL OR amount_vnd < 0"}
+      - {name: orders_account_exists, type: sql, description: khóa ngoại account_id tồn tại, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM orders WHERE account_id IS NULL OR account_id NOT IN (SELECT id FROM accounts)"}
+  - name: credit_requests
+    physicalName: silver/credit_requests
+    quality:
+      - {name: requests_id_unique, type: sql, description: id duy nhất, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM credit_requests WHERE id IN (SELECT id FROM credit_requests GROUP BY id HAVING count(*) > 1)"}
+      - {name: requests_status_domain, type: sql, description: "status thuộc submitted|approved|rejected", severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM credit_requests WHERE status IS NULL OR status NOT IN ('submitted','approved','rejected')"}
+      - {name: requests_amount_positive, type: sql, description: số tiền yêu cầu > 0, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM credit_requests WHERE requested_vnd IS NULL OR requested_vnd <= 0"}
+      - {name: requests_account_exists, type: sql, description: khóa ngoại account_id tồn tại, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM credit_requests WHERE account_id IS NULL OR account_id NOT IN (SELECT id FROM accounts)"}
+      - {name: requests_idempotency_key_unique, type: sql, description: idempotency_key không rỗng và duy nhất, severity: error, mustBe: 0,
+         query: "SELECT count(*) FROM credit_requests WHERE idempotency_key IS NULL OR trim(idempotency_key) = '' OR idempotency_key IN (SELECT idempotency_key FROM credit_requests GROUP BY idempotency_key HAVING count(*) > 1)"}
