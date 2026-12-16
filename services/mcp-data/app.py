@@ -1,5 +1,6 @@
 """mcp-data: công cụ đọc dữ liệu (CRM/ERP từ Postgres, Gold/lineage từ pipeline). Chỉ đọc."""
 import os
+import re
 from typing import Any, Literal
 
 import httpx
@@ -14,6 +15,7 @@ DSN = "postgresql://agent_app:{pw}@{host}:5432/capstone".format(
     pw=os.environ.get("APP_DB_PASSWORD", ""), host=os.environ.get("PG_HOST", "postgres"))
 PIPELINE = os.environ.get("PIPELINE_URL", "http://pipeline:8000").rstrip("/")
 PIPELINE_TOKEN = os.environ.get("PIPELINE_TOKEN", "")
+ACCOUNT_RE = re.compile(r"C-[0-9]+")
 SEGMENTS = ("sme", "mid", "enterprise")
 
 CATALOG = {
@@ -31,7 +33,7 @@ CATALOG = {
     "gold.account_facts": {
         "description": "Gold đã công bố: mỗi khách một dòng, confirmed_* tính trên đơn confirmed + paid. "
                        "Đọc bằng query_gold view=account_facts.",
-        "columns": ["account_id", "display_name", "region", "segment", "status", "credit_vnd",
+        "columns": ["account_id", "display_name", "region", "segment", "credit_vnd",
                     "confirmed_order_count", "confirmed_total_vnd", "open_request_count", "gold_version"]},
     "gold.region_summary": {
         "description": "Gold đã công bố: tổng hợp theo vùng. Đọc bằng query_gold view=region_summary.",
@@ -162,15 +164,25 @@ async def query_gold(view: Literal["account_facts", "region_summary"], account_i
     if view != "account_facts":
         raise ToolFail("INVALID", "view phải là account_facts hoặc region_summary")
     if account_id:
+        if not isinstance(account_id, str) or not ACCOUNT_RE.fullmatch(account_id):
+            raise ToolFail("INVALID", "account_id phải dạng C-<số>, vd. C-1001")
         d = await _pipeline(f"/facts/{account_id}")
         if d is None:
-            return {"gold_version": None, "view": view, "rows": []}
+            pub = await _pipeline("/publication")
+            ver = (pub or {}).get("gold_version")
+            if ver is None:
+                raise ToolFail("UNAVAILABLE", "Gold chưa được công bố")
+            raise ToolFail("NOT_FOUND", f"không có {account_id} trong Gold phiên bản {ver}")
         v = d.pop("gold_version", None)
+        d.pop("status", None)  # cùng dạng hàng với nhánh liệt kê (serving.account_features không có status)
         return {"gold_version": v, "view": view, "rows": [d]}
+    # Liệt kê: đọc bảng phục vụ (Gold đã công bố, pipeline publish ghi). Cùng trường với nhánh một khách.
     rows = await _rows("SELECT account_id, display_name, region, segment, credit_vnd, confirmed_order_count, "
                        "confirmed_total_vnd, open_request_count, gold_version FROM serving.account_features "
                        "ORDER BY account_id LIMIT 50", [])
     v = max((r["gold_version"] for r in rows), default=None)
+    if v is None:
+        v = ((await _pipeline("/publication")) or {}).get("gold_version")
     for r in rows:
         r.pop("gold_version", None)
     return {"gold_version": v, "view": view, "rows": rows}
