@@ -1,0 +1,59 @@
+# SLO + cảnh báo. Quy ước nhãn outcome (agent-api): lỗi = outcome khớp error|failed|timeout; mọi outcome khác
+# (ok, done, approval_required, denied...) là phục vụ thành công. Nhịp tim pipeline: bước bronze được Airflow gọi đều,
+# mỗi lần gọi (kể cả "không có sự kiện mới") tăng day28_pipeline_steps_total{step="bronze",outcome!~"error|failed"}.
+groups:
+  - name: day28-recording
+    interval: 10s
+    rules:
+      - record: day28:chats:increase1h
+        expr: sum(increase(day28_agent_chats_total[1h]))
+      - record: day28:chat_errors:increase1h
+        expr: sum(increase(day28_agent_chats_total{outcome=~"error|failed|timeout"}[1h])) or vector(0)
+      - record: day28:chat_availability:ratio_1h
+        expr: 1 - (day28:chat_errors:increase1h / day28:chats:increase1h)
+      - record: day28:chat_latency_p95:5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(day28_agent_chat_seconds_bucket[5m])))
+      - record: day28:chats:increase5m
+        expr: sum(increase(day28_agent_chat_seconds_count[5m]))
+      - record: day28:litellm_latency_p95:5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(litellm_request_total_latency_metric_bucket[5m])))
+      - record: day28:pipeline_bronze_heartbeat:increase15m
+        expr: sum(increase(day28_pipeline_steps_total{step="bronze",outcome!~"error|failed"}[15m])) or vector(0)
+
+  - name: day28-alerts
+    rules:
+      - alert: ScrapeDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Target {{ $labels.job }} ({{ $labels.instance }}) không scrape được"
+      - alert: ChatAvailabilityLow
+        # Chỉ báo khi có >= 10 chat/giờ, tránh báo sai lúc nhàn rỗi
+        expr: day28:chat_availability:ratio_1h < 0.99 and day28:chats:increase1h >= 10
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Tỷ lệ chat thành công 1h = {{ $value | humanizePercentage }} (< 99%)"
+      - alert: ChatLatencyP95High
+        expr: day28:chat_latency_p95:5m > 20 and day28:chats:increase5m >= 5
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 thời gian chat 5m = {{ $value | humanizeDuration }} (> 20s)"
+      - alert: PipelineStalled
+        # Nhịp tim, KHÔNG phải "thời gian từ lần publish cuối": Gold chỉ đổi khi nguồn đổi nên hệ nhàn rỗi vẫn khỏe.
+        # Bảo vệ: chỉ báo khi Prometheus đã chạy >= 15 phút (đủ cửa sổ) để không báo sai ngay sau khi khởi động.
+        expr: >
+          day28:pipeline_bronze_heartbeat:increase15m == 0
+          and on() (time() - process_start_time_seconds{job="prometheus"} > 900)
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "Bronze không có lần chạy thành công nào trong 15 phút (Airflow/pipeline ngừng)"
+      - alert: PipelineErrors
+        expr: sum(increase(day28_pipeline_steps_total{outcome=~"error|failed"}[10m])) > 0
+        for: 0m
+        labels: {severity: warning}
+        annotations:
+          summary: "Pipeline có bước lỗi/thất bại trong 10 phút qua"

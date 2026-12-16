@@ -41,6 +41,7 @@ done
 echo "-- dong hien co trong DB: accounts=$(psql -c 'select count(*) from crm.accounts') orders=$(psql -c 'select count(*) from erp.orders') credit_requests=$(psql -c 'select count(*) from erp.credit_requests')"
 echo "-- (neu chay lai script, op=u/d/tombstone cua lan truoc con trong topic; snapshot op=r phai bang so dong luc nap seed: 240/2400/320)"
 
+echo "(Tu kiem co ghi vao DB: buoc 6 hoan lai credit_vnd cu; buoc 7 xoa mot don do chinh script INSERT.)"
 echo; echo "== 6. UPDATE credit_vnd mot khach ngau nhien -> op=u =="
 OFF=$(endoff vin.crm.accounts)
 ROW=$(psql -c "select id, credit_vnd from crm.accounts where credit_vnd >= 2000000 order by random() limit 1")
@@ -56,11 +57,15 @@ echo "key: $(echo "$MSG" | cut -f1)"
 echo "op : $(echo "$MSG" | grep -o '"op":"[a-z]"')"
 echo "ts_ms (source = commit trong DB, ts_ms = connector): $(echo "$MSG" | grep -o '"ts_ms":[0-9]*' | tr '\n' ' ')"
 echo "credit_vnd: $(echo "$MSG" | grep -o '"credit_vnd":[0-9]*' | tr '\n' ' ')  (truoc roi sau)"
+psql -c "update crm.accounts set credit_vnd = $OLD where id = '$ACC'" >/dev/null && echo "Da hoan lai credit_vnd=$OLD cho $ACC (sinh them 1 su kien op=u)"
 
 echo; echo "== 7. DELETE mot don (khong xoa khach) -> op=d + tombstone =="
 OFF=$(endoff vin.erp.orders)
-ROW=$(psql -c "select id, account_id from erp.orders order by random() limit 1")
-ORD=${ROW%% *}
+ACC2=$(psql -c "select id from crm.accounts order by random() limit 1")
+ORD="O-9$(date +%s)"
+psql -c "insert into erp.orders (id, account_id, amount_vnd, status) values ('$ORD', '$ACC2', 1000000, 'draft')" >/dev/null
+ROW="$ORD | $ACC2 (don do script vua INSERT)"
+OFF=$(endoff vin.erp.orders)
 echo "Don duoc chon: $ROW (offset topic truoc: $OFF)"
 psql -c "delete from erp.orders where id = '$ORD'"
 kt kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic vin.erp.orders --partition 0 --offset $OFF --max-messages 2 --timeout-ms 30000 --property print.key=true 2>/dev/null > /tmp/del.txt

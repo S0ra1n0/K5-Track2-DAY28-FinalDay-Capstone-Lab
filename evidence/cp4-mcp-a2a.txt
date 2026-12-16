@@ -1,0 +1,84 @@
+# CP4 tự kiểm (Amy-Gateway) 2026-12-16T20:23:15+07:00
+## pytest libs/authz
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+8 passed, 1 warning in 0.14s
+
+## e2e (libs/authz/tests/e2e_cp4.py)
+
+== 1. LiteLLM /mcp: tools/list thấy đủ 8 tool (tên dạng <server>-<tool>)
+   ['actions-create_credit_request', 'data-describe_dataset', 'data-get_lineage', 'data-query_gold', 'data-read_crm', 'data-read_erp', 'knowledge-get_document', 'knowledge-search_documents']
+  [OK ] đủ 8 tool
+
+== 2. Phân quyền theo vai trò (viewer bị từ chối read_erp ở MCP trực tiếp VÀ qua LiteLLM)
+  [OK ] viewer -> read_erp (trực tiếp) -> FORBIDDEN: vai trò viewer không được dùng công cụ read_erp
+  [OK ] viewer -> read_erp (qua LiteLLM) -> FORBIDDEN: vai trò viewer không được dùng công cụ read_erp
+  [OK ] analyst -> read_erp -> count=2
+  [OK ] viewer -> read_crm
+  [OK ] viewer -> create_credit_request -> FORBIDDEN: vai trò viewer không được dùng công cụ create_credit_request
+  [OK ] research -> read_crm -> FORBIDDEN: vai trò research không được dùng công cụ read_crm
+   query_gold (pipeline có thể chưa chạy): UNAVAILABLE: pipeline chưa sẵn sàng (không kết nối được); thử lại sau
+  [OK ] query_gold không crash, trả JSON hoặc UNAVAILABLE
+
+== 3. Token xấu bị từ chối (trực tiếp tới mcp-data)
+  [OK ] sai khóa ký -> UNAUTHORIZED: token không hợp lệ: InvalidSignatureError
+  [OK ] hết hạn -> UNAUTHORIZED: token không hợp lệ: ExpiredSignatureError
+  [OK ] alg=none -> UNAUTHORIZED: token không hợp lệ: InvalidAlgorithmError
+  [OK ] sai iss -> UNAUTHORIZED: token không hợp lệ: InvalidIssuerError
+  [OK ] role lạ -> FORBIDDEN: vai trò không hợp lệ: 'root'
+  [OK ] không có header Authorization -> UNAUTHORIZED: thiếu header Authorization
+
+== 4. create_credit_request idempotent + kiểm tham số
+   lần 1: {'request_id': 'R-07810318', 'status': 'submitted', 'created': True, 'idempotent_replay': False}
+   lần 2 (qua LiteLLM): {'request_id': 'R-07810318', 'status': 'submitted', 'created': False, 'idempotent_replay': True}
+  [OK ] lần 1 created=true
+  [OK ] lần 2 idempotent_replay=true, cùng request_id
+  [OK ] đúng 1 dòng trong DB -> 1
+  [OK ] request_id theo công thức CONTRACTS
+  [OK ] cùng khóa khác nội dung -> CONFLICT -> CONFLICT: idempotency_key đã dùng cho yêu cầu khác nội dung
+  [OK ] số tiền 0 -> INVALID: requested_vnd phải là số nguyên trong khoảng (0, 5,000,000,000]
+  [OK ] số tiền > 5 tỷ -> INVALID: requested_vnd phải là số nguyên trong khoảng (0, 5,000,000,000]
+  [OK ] khóa ngắn (<8) -> INVALID: idempotency_key phải dài 8-80 ký tự
+  [OK ] khách không tồn tại -> NOT_FOUND: khách ZZ-NOPE-0 không tồn tại
+  [OK ] đúng 5 tỷ được chấp nhận -> {
+  "request_id": "R-22090959",
+  "status": "submitted",
+  "created": true,
+  "i
+   đã dọn dòng thử, còn lại: 0
+
+== 5. search_documents / get_document (collection thử docs_gw_test, dựng rồi XÓA)
+  [OK ] search_documents vai viewer thấy đúng ['DOC-TEST-01'] -> ['DOC-TEST-01']
+  [OK ] search_documents vai analyst thấy đúng ['DOC-TEST-01', 'DOC-TEST-02'] -> ['DOC-TEST-01', 'DOC-TEST-02']
+  [OK ] search_documents vai research thấy đúng ['DOC-TEST-01', 'DOC-TEST-02', 'DOC-TEST-03'] -> ['DOC-TEST-01', 'DOC-TEST-02', 'DOC-TEST-03']
+  [OK ] viewer get_document tài liệu analyst -> FORBIDDEN -> FORBIDDEN: vai trò viewer không đủ quyền đọc tài liệu DOC-TEST-02
+  [OK ] analyst get_document tài liệu analyst
+  [OK ] get_document không có -> NOT_FOUND -> NOT_FOUND: không có tài liệu DOC-NOPE
+
+== 5b. A2A trên research-agent thử (trỏ vào collection thử) -> completed
+  [OK ] agent card đọc không cần token -> skills=['policy-research']
+  [OK ] POST không token -> 401 -> HTTP 401
+  [OK ] POST token sai -> 401 -> HTTP 401
+   state=completed answer='Hạn mức tín dụng của khách SME tối đa là **400 triệu đồng**, và nếu vượt mức này cần phải có phê duyệt [DOC-TEST-01].' sources=["DOC-TEST-01", "DOC-TEST-02", "DOC-TEST-03"] lỗi=''
+  [OK ] tác vụ completed có artifact answer + sources
+  [OK ] answer trích [DOC-
+   đã dọn container thử và collection docs_gw_test (HTTP 200 )
+
+== 6. Agent card + A2A trên research-agent THẬT (cổng 28111)
+  [OK ] agent card đọc không cần token -> skills=['policy-research']
+  [OK ] POST không token -> 401 -> HTTP 401
+  [OK ] POST token sai -> 401 -> HTTP 401
+   state=failed answer='' sources=None lỗi='tìm tài liệu thất bại: UNAVAILABLE: chưa có collection docs (pipeline tài liệu chưa chạy)'
+  [OK ] tác vụ kết thúc (completed hoặc failed có thông điệp), không treo
+
+KẾT QUẢ: TẤT CẢ ĐẠT
+
+## /metrics mcp-actions (rút gọn)
+day28_mcp_tool_calls_total{outcome="forbidden",server="mcp-actions",tool="create_credit_request"} 2.0
+day28_mcp_tool_calls_total{outcome="ok",server="mcp-actions",tool="create_credit_request"} 6.0
+day28_mcp_tool_calls_total{outcome="conflict",server="mcp-actions",tool="create_credit_request"} 2.0
+day28_mcp_tool_calls_total{outcome="invalid",server="mcp-actions",tool="create_credit_request"} 6.0
+day28_mcp_tool_calls_total{outcome="not_found",server="mcp-actions",tool="create_credit_request"} 2.0
+day28_agent_tool_denied_total{role="viewer",tool="create_credit_request"} 2.0
+## research-agent /metrics
+day28_a2a_tasks_total{outcome="failed"} 2.0
+day28_a2a_tasks_created{outcome="failed"} 1.7974273815593572e+09

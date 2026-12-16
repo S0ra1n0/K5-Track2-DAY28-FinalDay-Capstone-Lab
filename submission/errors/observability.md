@@ -2,3 +2,9 @@
 
 | Ngày giờ | Thành viên | Triệu chứng | Nguyên nhân gốc | Cách sửa | PR/commit |
 |---|---|---|---|---|---|
+| 2026-12-16 20:05 | Amy-Observability | `docker pull` image Langfuse/ClickHouse mất > 30 phút, một lần `TLS handshake timeout` từ auth.docker.io | Băng thông kéo image lớn song song với các thành viên khác, Docker Hub timeout | Chạy `docker pull` lại từng image; `make pull` trước khi `make up` | CP6 `obs/cp6-observability` |
+| 2026-12-16 20:15 | Amy-Observability | ClickHouse thoát ngay, log: `number_of_free_entries_in_pool_to_execute_mutation (20) is greater than background_pool_size*...` | Tôi hạ `background_pool_size=8` trong config hạ RAM, thấp hơn mặc định mà ClickHouse yêu cầu | Bỏ hai dòng `background_*pool_size` khỏi `infra/langfuse/clickhouse-lowmem.xml` | CP6 `obs/cp6-observability` |
+| 2026-12-16 20:26 | Amy-Observability | `langfuse-web` ngắt kết nối giữa chừng, log `FATAL ERROR: Reached heap limit ... JavaScript heap out of memory` ở ~760 MB dù mem_limit 1,5 GiB | Node đặt trần heap mặc định thấp hơn mem_limit | `NODE_OPTIONS=--max-old-space-size=1280` + `mem_limit: 2g` cho web, 1024 + 1,5 GiB cho worker | CP6 `obs/cp6-observability` |
+| 2026-12-16 20:33 | Amy-Observability | `langfuse-worker` luôn `unhealthy` dù `/api/health` trả ok | Worker chỉ nghe trên IP của container, không phải `127.0.0.1` | Healthcheck gọi `http://$(hostname):3030/api/health` | CP6 `obs/cp6-observability` |
+| 2026-12-16 20:35 | Amy-Observability | Bộ test: `/tools/call` trả 400 `limit phải từ 1 đến 200` / `top_k phải từ 1 đến 10` | Test dùng tham số vượt giới hạn của tool | Giảm limit/top_k trong tests/acceptance | CP6 `obs/cp6-observability` |
+| 2026-12-16 20:37 | Amy-Observability | Case 4 (thật): gửi lại cùng yêu cầu ở thread mới tạo thêm 1 dòng `R-…` khác, vi phạm idempotency | `idempotency_key` do agent sinh theo lượt/thread thay vì suy ra từ (khách, số tiền, lý do) | Báo Amy-Agent (chưa sửa trong PR này) | CP6 `obs/cp6-observability` |

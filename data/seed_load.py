@@ -5,6 +5,7 @@ import csv
 import io
 import os
 import sys
+import time
 
 import psycopg
 
@@ -19,7 +20,18 @@ print("seed=%d" % seed)
 for k, (n, h) in sums.items():
     print("%-16s rows=%-5d sha256=%s" % (k, n, h))
 
-with psycopg.connect(dsn) as conn:
+def connect():
+    # healthcheck postgres di qua unix socket, TCP co the chua san sang: thu lai 30 lan x 2 giay
+    for i in range(30):
+        try:
+            return psycopg.connect(dsn)
+        except psycopg.OperationalError as e:
+            print("postgres chua san sang (%d/30): %s" % (i + 1, str(e).splitlines()[0]))
+            time.sleep(2)
+    sys.exit("khong ket noi duoc postgres")
+
+
+with connect() as conn:
     with conn.cursor() as cur:
         cur.execute("SELECT count(*) FROM crm.accounts")
         if cur.fetchone()[0] > 0:

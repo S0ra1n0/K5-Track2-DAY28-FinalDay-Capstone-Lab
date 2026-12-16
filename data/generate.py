@@ -84,7 +84,7 @@ def gen(seed, n_acc=240, n_ord=2400, n_req=320):
             head = (CEILING[a[3]] - a[5]) // M
             if head >= 1:
                 break
-        cap = max(1, min(head, a[5] // M * 30 // 100))
+        cap = max(1, min(head, a[5] // M * 20 // 100))  # toi da 20% han muc (DOC-CREDIT-01)
         amount = rnd.randrange(1, cap + 1) * M
         r = rnd.randrange(100)
         status = "submitted" if r < 35 else ("approved" if r < 70 else "rejected")
