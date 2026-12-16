@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vin-authz"
+version = "0.1.0"
+description = "JWT (HS256) + ma tran quyen cong cu dung chung cho cac service Day 28"
+requires-python = ">=3.11"
+dependencies = ["PyJWT==2.12.1"]
+
+[tool.setuptools]
+packages = ["authz"]

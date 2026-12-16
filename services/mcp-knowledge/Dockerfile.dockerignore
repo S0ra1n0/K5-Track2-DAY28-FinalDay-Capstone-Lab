@@ -1,0 +1,5 @@
+*
+!libs/authz/
+!services/mcp-knowledge/app.py
+**/__pycache__
+**/tests

@@ -81,6 +81,8 @@ services:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
       LITELLM_AGENT_KEY: ${LITELLM_AGENT_KEY}
       LITELLM_RESEARCH_KEY: ${LITELLM_RESEARCH_KEY}
+      LITELLM_PIPELINE_KEY: ${LITELLM_PIPELINE_KEY}
+      LITELLM_KNOWLEDGE_KEY: ${LITELLM_KNOWLEDGE_KEY}
     volumes:
       - ../infra/litellm/register_keys.py:/scripts/register_keys.py:ro
     networks: [agents-net]
@@ -89,3 +91,94 @@ services:
       litellm:
         condition: service_healthy
     restart: "no"
+
+  # --- Gateway CP4: 3 MCP server (tự verify JWT) + research-agent (A2A) ---
+  mcp-data:
+    build:
+      context: ..
+      dockerfile: services/mcp-data/Dockerfile
+    image: vin-day28/mcp-data:1
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      PIPELINE_TOKEN: ${PIPELINE_TOKEN}
+      PIPELINE_URL: http://pipeline:8000
+    ports:
+      - "127.0.0.1:28112:8000"
+    networks: [agents-net]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  mcp-knowledge:
+    build:
+      context: ..
+      dockerfile: services/mcp-knowledge/Dockerfile
+    image: vin-day28/mcp-knowledge:1
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      LITELLM_KNOWLEDGE_KEY: ${LITELLM_KNOWLEDGE_KEY}
+      LITELLM_URL: http://litellm:4000
+    ports:
+      - "127.0.0.1:28113:8000"
+    networks: [agents-net]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  mcp-actions:
+    build:
+      context: ..
+      dockerfile: services/mcp-actions/Dockerfile
+    image: vin-day28/mcp-actions:1
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:28114:8000"
+    networks: [agents-net]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  research-agent:
+    build:
+      context: ..
+      dockerfile: services/research-agent/Dockerfile
+    image: vin-day28/research-agent:1
+    environment:
+      JWT_SECRET: ${JWT_SECRET}
+      A2A_TOKEN: ${A2A_TOKEN}
+      LITELLM_RESEARCH_KEY: ${LITELLM_RESEARCH_KEY}
+      LITELLM_URL: http://litellm:4000
+      MCP_KNOWLEDGE_URL: http://mcp-knowledge:8000/mcp
+    ports:
+      - "127.0.0.1:28111:8000"
+    networks: [agents-net]
+    mem_limit: 384m
+    depends_on:
+      mcp-knowledge:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 6s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped

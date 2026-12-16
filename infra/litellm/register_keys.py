@@ -14,9 +14,13 @@ URL = os.environ.get("LITELLM_URL", "http://litellm:4000").rstrip("/")
 MASTER = os.environ["LITELLM_MASTER_KEY"]
 
 # (biến env chứa key, alias, ngân sách USD, model cho phép)
+# agent-api cần quyền dùng 3 MCP server qua /mcp của LiteLLM (object_permission); key khác không cần.
+MCP_SERVERS = {"agent-api": ["data", "knowledge", "actions"]}
 KEYS = [
     ("LITELLM_AGENT_KEY", "agent-api", 1.0, ["llm", "embed"]),
     ("LITELLM_RESEARCH_KEY", "research-agent", 0.5, ["llm", "embed"]),
+    ("LITELLM_PIPELINE_KEY", "pipeline", 0.1, ["embed"]),
+    ("LITELLM_KNOWLEDGE_KEY", "mcp-knowledge", 0.2, ["embed"]),
 ]
 
 
@@ -55,13 +59,23 @@ def main():
         # Không đưa key vào query string (lọt log LiteLLM): /key/info không tham số, xác thực bằng chính key đó
         st, _ = call("/key/info", token=key)
         if st == 200:
-            print(f"{alias}: key đã tồn tại, bỏ qua")
+            if alias in MCP_SERVERS:  # idempotent: đảm bảo quyền MCP kể cả key tạo từ CP1
+                ust, _ = call("/key/update", {"key": key, "object_permission": {"mcp_servers": MCP_SERVERS[alias]}})
+                print(f"{alias}: key đã tồn tại; cấp MCP {MCP_SERVERS[alias]} (HTTP {ust})")
+                rc = rc or (0 if ust == 200 else 1)
+            else:
+                print(f"{alias}: key đã tồn tại, bỏ qua")
             continue
-        st, body = call(
-            "/key/generate",
-            {"key": key, "key_alias": alias, "max_budget": budget, "models": models,
-             "metadata": {"service": alias}},
-        )
+        payload = {"key": key, "key_alias": alias, "max_budget": budget, "models": models,
+                   "metadata": {"service": alias}}
+        if alias in MCP_SERVERS:
+            payload["object_permission"] = {"mcp_servers": MCP_SERVERS[alias]}
+        st, body = call("/key/generate", payload)
+        if st != 200 and "alias" in json.dumps(body).lower():
+            # Alias đã gắn với một key khác (vd. .env bị sinh lại): key do nhóm quản lý -> xóa theo alias, tạo lại.
+            dst, _ = call("/key/delete", {"key_aliases": [alias]})
+            print(f"{alias}: alias đã có key khác, xóa (HTTP {dst}) và tạo lại")
+            st, body = call("/key/generate", payload)
         if st == 200:
             print(f"{alias}: đã tạo key, max_budget={budget} USD")
         else:
