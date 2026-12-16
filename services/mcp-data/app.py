@@ -15,7 +15,7 @@ DSN = "postgresql://agent_app:{pw}@{host}:5432/capstone".format(
     pw=os.environ.get("APP_DB_PASSWORD", ""), host=os.environ.get("PG_HOST", "postgres"))
 PIPELINE = os.environ.get("PIPELINE_URL", "http://pipeline:8000").rstrip("/")
 PIPELINE_TOKEN = os.environ.get("PIPELINE_TOKEN", "")
-ACCOUNT_RE = re.compile(r"C-\d+")
+ACCOUNT_RE = re.compile(r"C-[0-9]+")
 SEGMENTS = ("sme", "mid", "enterprise")
 
 CATALOG = {
@@ -170,6 +170,8 @@ async def query_gold(view: Literal["account_facts", "region_summary"], account_i
         if d is None:
             pub = await _pipeline("/publication")
             ver = (pub or {}).get("gold_version")
+            if ver is None:
+                raise ToolFail("UNAVAILABLE", "Gold chưa được công bố")
             raise ToolFail("NOT_FOUND", f"không có {account_id} trong Gold phiên bản {ver}")
         v = d.pop("gold_version", None)
         d.pop("status", None)  # cùng dạng hàng với nhánh liệt kê (serving.account_features không có status)
