@@ -62,7 +62,7 @@ psql -c "update crm.accounts set credit_vnd = $OLD where id = '$ACC'" >/dev/null
 echo; echo "== 7. DELETE mot don (khong xoa khach) -> op=d + tombstone =="
 OFF=$(endoff vin.erp.orders)
 ACC2=$(psql -c "select id from crm.accounts order by random() limit 1")
-ORD="O-VERIFY-$(date +%s)"
+ORD="O-9$(date +%s)"
 psql -c "insert into erp.orders (id, account_id, amount_vnd, status) values ('$ORD', '$ACC2', 1000000, 'draft')" >/dev/null
 ROW="$ORD | $ACC2 (don do script vua INSERT)"
 OFF=$(endoff vin.erp.orders)
