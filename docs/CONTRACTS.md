@@ -53,7 +53,19 @@ Từ chối theo vai trò: tool trả lỗi MCP có thông điệp bắt đầu 
 
 **Qua LiteLLM `/mcp`**: tên server trong LiteLLM là `data`, `knowledge`, `actions`; Gateway ghi rõ dưới đây URL, header chuyển tiếp JWT và dạng tên tool LiteLLM trả về (`<server>-<tool>`) khi xong CP4. agent-api phải cấu hình được `MCP_MODE=litellm|direct` (direct = gọi thẳng 3 URL ở mục 1, cùng header `Authorization: Bearer <JWT>`), mặc định `litellm`; `tool_calls` luôn trả **tên ngắn**.
 
-> Gateway điền khi xong CP4: URL `/mcp` của LiteLLM, header (vd. `x-mcp-data-authorization: Bearer <JWT>`), key dùng để gọi (`LITELLM_AGENT_KEY`).
+**Đã kiểm thật (CP4, `evidence/cp4-mcp-a2a.txt`):**
+
+- URL: `http://litellm:4000/mcp` (từ host: `http://127.0.0.1:28108/mcp`), streamable HTTP (MCP SDK `streamablehttp_client`). Stateless: không cần giữ session.
+- `Authorization: Bearer <LITELLM_AGENT_KEY>`: virtual key của agent-api (đã được cấp `object_permission.mcp_servers = [data, knowledge, actions]` bởi `litellm-keys`; key khác gọi `/mcp` sẽ nhận 403).
+- JWT người dùng chuyển tiếp bằng **3 header** `x-mcp-data-authorization`, `x-mcp-knowledge-authorization`, `x-mcp-actions-authorization`, mỗi giá trị đầy đủ `Bearer <JWT>` (LiteLLM đổi thành `Authorization` tới đúng server). Gửi cả 3 cùng một JWT.
+- Tên tool LiteLLM trả về: `<server>-<tool>` (dấu gạch ngang): `data-describe_dataset`, `data-read_crm`, `data-read_erp`, `data-query_gold`, `data-get_lineage`, `knowledge-search_documents`, `knowledge-get_document`, `actions-create_credit_request`. Phải cắt tiền tố khi báo `tool_calls` (tên ngắn).
+- `tools/list` qua LiteLLM luôn liệt kê đủ 8 tool (không lọc theo vai trò); quyền do từng MCP server quyết khi gọi.
+- Kết quả: `result.structuredContent` là JSON object đúng bảng trên (bản text trong `content[0].text` giống nhau). Lỗi: `result.isError = true`, `content[0].text` bắt đầu bằng `FORBIDDEN:` / `UNAUTHORIZED:` / `INVALID:` / `NOT_FOUND:` / `CONFLICT:` / `UNAVAILABLE:` (qua LiteLLM giữ nguyên thông điệp), `structuredContent = {"error": "<cùng văn bản>"}`.
+- `query_gold` view `account_facts`: mọi hàng cùng trường `account_id, display_name, region, segment, credit_vnd, confirmed_order_count, confirmed_total_vnd, open_request_count` (không có `status`; `gold_version` ở cấp ngoài). `account_id` phải dạng `C-<số>` (sai -> `INVALID:`); khách không có trong Gold -> `NOT_FOUND: không có <id> trong Gold phiên bản N`.
+- Gọi trực tiếp (`MCP_MODE=direct`): `http://mcp-data:8000/mcp`, `http://mcp-knowledge:8000/mcp`, `http://mcp-actions:8000/mcp`, header `Authorization: Bearer <JWT>`; tên tool ngắn.
+- Khóa LiteLLM đã đăng ký (`litellm-keys`): `LITELLM_AGENT_KEY` 1.0 USD, `LITELLM_RESEARCH_KEY` 0.5, `LITELLM_PIPELINE_KEY` 0.1 (chỉ `embed`), `LITELLM_KNOWLEDGE_KEY` 0.2 (chỉ `embed`, mcp-knowledge).
+- Metric MCP: `day28_mcp_tool_calls_total{server,tool,outcome}`, `day28_mcp_tool_seconds`, `day28_agent_tool_denied_total{tool,role}` (mỗi MCP server tự đếm các lần từ chối của nó).
+- research-agent (A2A): `message/send` với `configuration.blocking=true` trả Task có `artifacts` tên `answer` (văn bản) và `sources` (văn bản JSON, danh sách doc_id); thất bại -> `status.state = "failed"` kèm thông điệp.
 
 ## 5. Tài liệu chính sách và Qdrant
 

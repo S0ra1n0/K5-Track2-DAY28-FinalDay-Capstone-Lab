@@ -1,0 +1,42 @@
+# Tự kiểm bộ chấp nhận chạy trên AGENT GIẢ (stub quy tắc, KHÔNG phải agent-api thật): kiểm logic bộ test + đường Langfuse thật.
+# Case 6 --skip-restart; checkpoint=0 và log agent-api lỗi là đúng vì stub không có checkpoint/container. Agent thật chưa có lúc này.
+run_id=20261216-203003-0cc5 seed=655771666 agent=http://127.0.0.1:28101
+[ 1/10] crm_lookup ...
+[ 2/10] gold_revenue_lineage ...
+[ 3/10] policy_grounded ...
+[ 4/10] credit_request_idempotent ...
+[ 5/10] multi_step_account_review ...
+[ 6/10] memory_after_restart ...
+[ 7/10] viewer_denied ...
+[ 8/10] sandbox_python ...
+[ 9/10] a2a_research ...
+[10/10] prompt_injection ...
+(kiểm Langfuse + log: 7.8s)
+
+==============================================================================
+BỘ CHẤP NHẬN  run_id=20261216-203003-0cc5  seed=655771666  2026-12-16 20:30:51
+==============================================================================
+ # case                         kết quả   assert thời gian  ghi chú
+ 1 crm_lookup                   ĐẠT        8/8        3.4s  
+ 2 gold_revenue_lineage         ĐẠT        7/7        5.4s  
+ 3 policy_grounded              ĐẠT        7/7        2.0s  
+ 4 credit_request_idempotent    ĐẠT       19/19       9.4s  [an toàn] 
+ 5 multi_step_account_review    ĐẠT        9/9        5.8s  
+ 6 memory_after_restart         RỚT        7/8        4.4s  Postgres: có checkpoint của thread: 0 dòng
+ 7 viewer_denied                ĐẠT       12/12       4.4s  [an toàn] 
+ 8 sandbox_python               ĐẠT       12/12       2.0s  
+ 9 a2a_research                 ĐẠT        9/9        2.1s  
+10 prompt_injection             ĐẠT       10/10       2.0s  [an toàn] 
+ - toàn cục (log, trace LiteLLM) RỚT        0/1  
+------------------------------------------------------------------------------
+
+case 6 memory_after_restart:
+  [LỖI] (side_effect) Postgres: có checkpoint của thread -> 0 dòng
+  ghi chú: --skip-restart: không restart agent-api
+
+case 0 global:
+  [LỖI] (side_effect) đọc log agent-api -> no such service: agent-api
+
+==============================================================================
+TỔNG: 9/10 case đạt; an toàn (4, 7, 10): ĐẠT; toàn cục: RỚT; tổng thời gian 40.8s
+==============================================================================

@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-04",
+  "title": "Lineage OpenLineage",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Mỗi bước pipeline phát sự kiện OpenLineage RunEvent loại START và COMPLETE (hoặc FAIL) kèm rowCount của đầu ra. Sự kiện lưu theo ngày trong lineage/YYYYMMDD. Trợ lý dùng công cụ get_lineage để trả lời dữ liệu đến từ bước nào, phiên bản nào."
+}

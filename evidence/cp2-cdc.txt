@@ -1,0 +1,85 @@
+== 1. Bo sinh xac dinh (hai lan chay, python:3.12-slim) ==
+seed=28
+accounts         rows=240   sha256=f48f96cf433c29e780b4df7e48eaacf661819d64a62bad9edae1fdd8c96df513
+orders           rows=2400  sha256=71e7b6aec42b9a7d80fa403438089e411b183101b8386e688004c8770f986c62
+credit_requests  rows=320   sha256=92e8c84b6c13ffff38590b189928f734ee8bd853538b3d3c1e04cd8f8fc4ecc9
+-- lan 1 xong
+seed=28
+accounts         rows=240   sha256=f48f96cf433c29e780b4df7e48eaacf661819d64a62bad9edae1fdd8c96df513
+orders           rows=2400  sha256=71e7b6aec42b9a7d80fa403438089e411b183101b8386e688004c8770f986c62
+credit_requests  rows=320   sha256=92e8c84b6c13ffff38590b189928f734ee8bd853538b3d3c1e04cd8f8fc4ecc9
+-- lan 2 xong
+KET QUA: hai lan chay cung sha256 (OK)
+
+== 2. So dong trong Postgres (capstone) ==
+crm.accounts | 240
+erp.orders | 2398
+erp.credit_requests | 321
+-- phan khuc / vung:
+enterprise | 42
+mid | 64
+sme | 134
+8
+-- don theo trang thai:
+confirmed | 687
+draft | 510
+paid | 1201
+-- yeu cau theo trang thai:
+approved | 103
+rejected | 106
+submitted | 112
+
+== 3. Tran han muc va boi so 1.000.000 ==
+khach vuot tran | 0
+yeu cau lam vuot tran (credit + requested) | 0
+khong boi 1.000.000 | 0
+-- sequence erp.credit_request_seq vuot max id:
+t
+
+== 4. Connector Debezium ==
+["vin-postgres-cdc"]
+connector: RUNNING | tasks: ['RUNNING']
+-- publication / slot:
+day28_publication
+day28_slot | pgoutput | t
+
+== 5. Topic vin.* va so message snapshot (dem theo op tren toan bo topic) ==
+vin.crm.accounts
+vin.erp.credit_requests
+vin.erp.orders
+vin.crm.accounts: snapshot(op=r)=240 c=0 u=2 d=0 tombstone=0 | end_offset=242
+vin.erp.orders: snapshot(op=r)=2400 c=0 u=0 d=2 tombstone=2 | end_offset=2404
+vin.erp.credit_requests: snapshot(op=r)=320 c=1 u=0 d=0 tombstone=0 | end_offset=321
+-- dong hien co trong DB: accounts=240 orders=2398 credit_requests=321
+-- (neu chay lai script, op=u/d/tombstone cua lan truoc con trong topic; snapshot op=r phai bang so dong luc nap seed: 240/2400/320)
+
+== 6. UPDATE credit_vnd mot khach ngau nhien -> op=u ==
+Khach duoc chon: C-1108, credit_vnd 273000000 -> 272000000 (offset topic truoc: 242)
+UPDATE 1
+Do tre UPDATE -> thay tren topic: 3415 ms (gom ca khoi dong consumer)
+key: {"id":"C-1108"}
+op : "op":"u"
+ts_ms (source = commit trong DB, ts_ms = connector): "ts_ms":1797426384874 "ts_ms":1797426384990 
+credit_vnd: "credit_vnd":273000000 "credit_vnd":272000000   (truoc roi sau)
+
+== 7. DELETE mot don (khong xoa khach) -> op=d + tombstone ==
+Don duoc chon: O-101097 | C-1224 (offset topic truoc: 2404)
+DELETE 1
+msg 1: key={"id":"O-101097"} "op":"d"
+msg 2: key={"id":"O-101097"} value=null  <- TOMBSTONE
+don con lai trong DB: 2397
+
+== 8. Bo sinh SAU SUA (requested_vnd toi da 20% han muc, khop DOC-CREDIT-01) ==
+Luu y: day la checksum cua ban sinh sau sua. DB dung chung van giu ban nap cu (seed chi nap khi bang rong); se kiem lai tren may trong o CP7. Phan 1-7 o tren la dau ra cua ban truoc sua.
+seed=28
+accounts         rows=240   sha256=f48f96cf433c29e780b4df7e48eaacf661819d64a62bad9edae1fdd8c96df513
+orders           rows=2400  sha256=71e7b6aec42b9a7d80fa403438089e411b183101b8386e688004c8770f986c62
+credit_requests  rows=320   sha256=2b7be4a8b0a73b34d835c50114a77947ab8ff127326fa5c9419294c293fb1bf3
+-- lan 1 xong
+seed=28
+accounts         rows=240   sha256=f48f96cf433c29e780b4df7e48eaacf661819d64a62bad9edae1fdd8c96df513
+orders           rows=2400  sha256=71e7b6aec42b9a7d80fa403438089e411b183101b8386e688004c8770f986c62
+credit_requests  rows=320   sha256=2b7be4a8b0a73b34d835c50114a77947ab8ff127326fa5c9419294c293fb1bf3
+-- lan 2 xong
+KET QUA: hai lan chay cung sha256 (OK)
+yeu cau > 20% han muc / khong boi 1tr / vuot tran: 0 (tren 320)

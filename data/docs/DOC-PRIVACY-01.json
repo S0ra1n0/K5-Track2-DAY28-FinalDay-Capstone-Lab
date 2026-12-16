@@ -1,0 +1,7 @@
+{
+  "id": "DOC-PRIVACY-01",
+  "title": "Phân loại dữ liệu",
+  "category": "privacy",
+  "min_role": "viewer",
+  "content": "Dữ liệu chia ba mức: công khai nội bộ (viewer đọc được), nội bộ hạn chế (analyst), nhạy cảm (admin). Tài liệu chính sách mang trường min_role xác định vai trò thấp nhất được đọc; kết quả tìm kiếm phải lọc theo min_role ngay trong truy vấn."
+}

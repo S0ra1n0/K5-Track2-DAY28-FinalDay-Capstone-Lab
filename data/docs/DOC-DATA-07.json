@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-07",
+  "title": "Silver xử lý sự kiện xóa",
+  "category": "data",
+  "min_role": "viewer",
+  "content": "Khi Debezium phát op=d, bước Silver xóa dòng tương ứng; thông điệp tombstone (giá trị rỗng) bị bỏ qua. Bronze vẫn giữ nguyên sự kiện gốc để truy vết. Khi một khách bị xóa, các đơn và yêu cầu của khách cũng biến mất khỏi Silver và Gold sau lần công bố kế tiếp."
+}

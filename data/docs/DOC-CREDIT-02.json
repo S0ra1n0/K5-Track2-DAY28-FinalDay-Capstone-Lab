@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-02",
+  "title": "Trần hạn mức theo phân khúc khách hàng",
+  "category": "credit",
+  "min_role": "viewer",
+  "content": "Hạn mức tín dụng tối đa theo phân khúc: sme tối đa 400.000.000 VND (400 triệu); mid tối đa 2.000.000.000 VND (2 tỷ); enterprise tối đa 10.000.000.000 VND (10 tỷ). Đây là trần cứng: không yêu cầu nào được phê duyệt nếu hạn mức sau khi nâng vượt trần. Dữ liệu nguồn vượt trần bị data contract chặn và đưa vào quarantine, không được công bố lên Gold."
+}

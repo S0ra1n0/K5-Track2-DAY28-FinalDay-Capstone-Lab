@@ -1,0 +1,7 @@
+{
+  "id": "DOC-ORDER-04",
+  "title": "Hủy và điều chỉnh đơn hàng",
+  "category": "order",
+  "min_role": "viewer",
+  "content": "Đơn draft có thể xóa tự do. Đơn confirmed chỉ điều chỉnh bằng đơn bù, không sửa trực tiếp số tiền. Đơn paid không được hủy; hoàn tiền xử lý ngoài hệ thống này. Mọi thay đổi trạng thái đều ghi lại thời điểm updated_at và đi vào luồng CDC."
+}

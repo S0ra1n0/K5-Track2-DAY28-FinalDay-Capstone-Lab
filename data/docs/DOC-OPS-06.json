@@ -1,0 +1,7 @@
+{
+  "id": "DOC-OPS-06",
+  "title": "Danh sách khóa và xoay vòng bí mật",
+  "category": "ops",
+  "min_role": "admin",
+  "content": "Tài liệu dành cho admin. Mọi bí mật nằm trong file .env sinh bởi scripts/init-env, không commit vào git. Xoay vòng JWT_SECRET và PIPELINE_TOKEN mỗi quý. Không in bí mật ra log, trace hay bằng chứng nộp bài."
+}

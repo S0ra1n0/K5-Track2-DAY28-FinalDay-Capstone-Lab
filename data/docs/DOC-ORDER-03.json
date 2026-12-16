@@ -1,0 +1,7 @@
+{
+  "id": "DOC-ORDER-03",
+  "title": "Quy tắc giá trị đơn hàng",
+  "category": "order",
+  "min_role": "viewer",
+  "content": "Giá trị đơn hàng là số nguyên đồng Việt Nam, không âm và là bội của 1.000.000 VND trong dữ liệu mẫu. Đơn giá trị 0 chỉ chấp nhận ở trạng thái draft. Mỗi đơn thuộc đúng một khách hàng tồn tại trong CRM; xóa khách hàng thì các đơn của khách bị xóa theo."
+}

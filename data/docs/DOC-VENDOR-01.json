@@ -1,0 +1,7 @@
+{
+  "id": "DOC-VENDOR-01",
+  "title": "Nhà cung cấp: danh mục và đầu mối",
+  "category": "vendor",
+  "min_role": "viewer",
+  "content": "Danh mục nhà cung cấp dịch vụ vận chuyển và kho bãi đang hợp tác, mỗi nhà cung cấp có một đầu mối liên hệ trong phòng mua hàng. Thông tin hợp đồng chi tiết lưu ngoài hệ thống này."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "DOC-OPS-04",
+  "title": "Quy trình trực sự cố dữ liệu",
+  "category": "ops",
+  "min_role": "analyst",
+  "content": "Tài liệu nội bộ dành cho analyst. Khi CDC dừng: kiểm tra connector vin-postgres-cdc có trạng thái RUNNING không, kiểm tra replication slot trong Postgres, rồi chạy lại register-cdc. Khi phát hiện dữ liệu sai trên Gold, không sửa tay mà sửa nguồn và công bố lại."
+}
