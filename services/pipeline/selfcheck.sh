@@ -28,7 +28,7 @@ echo "--- pipeline /tables"; api /tables
 echo; echo "--- publication ban đầu"; api /publication; echo
 
 if want 1; then
-echo; echo "===== 1. Sửa nguồn -> gold_version tăng, /facts đổi ====="
+echo; echo "$(date -u +%FT%TZ) ===== 1. Sửa nguồn -> gold_version tăng, /facts đổi ====="
 ACC=$(pg "select id from crm.accounts where status='active' and segment='mid' order by random() limit 1")
 OLD=$(pg "select credit_vnd from crm.accounts where id='$ACC'")
 NEW=$((OLD + 10000000)); [ $NEW -gt 2000000000 ] && NEW=$((OLD - 10000000))
@@ -42,7 +42,7 @@ pg "update crm.accounts set credit_vnd=$OLD where id='$ACC'" >/dev/null; V1=$(wa
 
 fi
 if want 2; then
-echo; echo "===== 2. credit_vnd vượt trần -> contract_check đỏ, Gold giữ nguyên, có quarantine ====="
+echo; echo "$(date -u +%FT%TZ) ===== 2. credit_vnd vượt trần -> contract_check đỏ, Gold giữ nguyên, có quarantine ====="
 ACC=$(pg "select id from crm.accounts where segment='sme' order by random() limit 1")
 OLD=$(pg "select credit_vnd from crm.accounts where id='$ACC'")
 VG=$(gv); Q0=$(quar); FACTS_BEFORE=$(api /facts/$ACC)
@@ -67,7 +67,7 @@ echo "gold_version sau sửa=$(gv); facts: $(api /facts/$ACC)"
 
 fi
 if want 3; then
-echo; echo "===== 3. Xóa 1 khách -> biến mất khỏi Gold ====="
+echo; echo "$(date -u +%FT%TZ) ===== 3. Xóa 1 khách -> biến mất khỏi Gold ====="
 ACC=$(pg "select a.id from crm.accounts a join erp.orders o on o.account_id=a.id group by a.id order by random() limit 1")
 V=$(gv); echo "khách=$ACC; facts trước: $(api /facts/$ACC | cut -c1-200)"
 pg "delete from crm.accounts where id='$ACC'" >/dev/null
@@ -78,7 +78,7 @@ echo "số khách Gold=$(api /tables | python -c "import sys,json; print([t['row
 
 fi
 if want 4; then
-echo; echo "===== 4. Chạy bronze 2 lần -> số dòng không đổi ====="
+echo; echo "$(date -u +%FT%TZ) ===== 4. Chạy bronze 2 lần -> số dòng không đổi ====="
 R0=$(api /tables | python -c "import sys,json; print([t['rows'] for t in json.load(sys.stdin)['tables'] if t['name']=='bronze/cdc'][0])")
 echo "bronze/cdc rows trước=$R0"
 step bronze | cut -c1-200; echo; step bronze | cut -c1-200; echo
@@ -87,7 +87,7 @@ echo "bronze/cdc rows sau 2 lần=$R1 (bằng nhau: $([ "$R0" = "$R1" ] && echo 
 
 fi
 if want 5; then
-echo; echo "===== 5. Tìm kiếm ngữ nghĩa + lọc vai trò (embed qua LiteLLM, Qdrant) ====="
+echo; echo "$(date -u +%FT%TZ) ===== 5. Tìm kiếm ngữ nghĩa + lọc vai trò (embed qua LiteLLM, Qdrant) ====="
 docker exec -i vin-day28-pipeline-1 python - <<'PY'
 import httpx
 from app import common as c
@@ -108,6 +108,20 @@ print("points:", cl["result"]["count"])
 by = httpx.post(f"{c.QDRANT_URL}/collections/docs/points/scroll", headers={"api-key": c.QDRANT_KEY}, json={"limit": 100, "with_payload": ["min_role"]}).json()["result"]["points"]
 from collections import Counter; print("min_role:", dict(Counter(p["payload"]["min_role"] for p in by)))
 PY
+fi
+if want 6; then
+echo; echo "$(date -u +%FT%TZ) ===== 6. Gold không kẹt khi bước sau lỗi hạ tầng (bronze đã đọc, Gold cũ, restart pipeline) ====="
+ACC=$(pg "select id from crm.accounts where status='active' and segment='mid' order by random() limit 1")
+OLD=$(pg "select credit_vnd from crm.accounts where id='$ACC'"); NEW=$((OLD + 10000000)); [ $NEW -gt 2000000000 ] && NEW=$((OLD - 10000000))
+V0=$(gv); echo "khách=$ACC $OLD -> $NEW; gold_version=$V0"
+docker stop vin-day28-airflow-scheduler-1 >/dev/null
+pg "update crm.accounts set credit_vnd=$NEW where id='$ACC'" >/dev/null; sleep 8
+echo "chạy tay bronze+silver rồi dừng (mô phỏng lỗi sau bronze): $(step bronze | cut -c1-120) | $(step silver | cut -c1-100)"
+docker restart vin-day28-pipeline-1 >/dev/null; sleep 12
+echo "sau restart pipeline: gold_version=$(gv) (Gold còn cũ), bronze tiếp theo báo: $(step bronze | cut -c1-160)"
+docker start vin-day28-airflow-scheduler-1 >/dev/null
+V1=$(wait_gv $V0); echo "bật lại scheduler -> gold_version=$V1"; echo "facts: $(api /facts/$ACC)"
+pg "update crm.accounts set credit_vnd=$OLD where id='$ACC'" >/dev/null; wait_gv $V1 >/dev/null; echo "đã khôi phục credit"
 fi
 echo; echo "--- metrics"; curl -s $API/metrics | grep -E '^day28_pipeline_(steps_total\{step="(bronze|publish|contract)"|gold_version|published_seconds|cdc_delay|bronze_heartbeat)' | head -14
 echo; echo "--- lineage (3 mới nhất)"; api "/lineage/events?limit=3" | python -c "import sys,json; [print(e['eventType'],e['job']['name'],e['eventTime'],e.get('rowCount')) for e in json.load(sys.stdin)['events']]"

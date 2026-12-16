@@ -1,4 +1,5 @@
-"""CDC -> Bronze -> Silver -> contract -> Gold -> publish, mỗi phút. cdc_to_bronze dừng sớm khi không có sự kiện mới."""
+"""CDC -> Bronze -> Silver -> contract -> Gold -> publish, mỗi phút. cdc_to_bronze dừng sớm khi không có sự kiện mới
+và không còn việc dở (changed = sự kiện mới OR pending do lỗi hạ tầng; contract 422 không tạo pending)."""
 from datetime import datetime, timedelta
 
 from airflow import DAG

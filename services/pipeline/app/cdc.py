@@ -118,7 +118,8 @@ def bronze(run_id, airflow_run_id):
         raise c.StepError(f"đọc Kafka lỗi: {e}")
     if not msgs:
         c.G_CDC_DELAY.set(0)
-        return {"changed": False, "rows": 0, "quarantined": 0}
+        pending = c.bronze_pending()  # bước sau lỗi hạ tầng lần trước -> chạy lại chuỗi (không áp dụng khi contract 422)
+        return {"changed": pending, "rows": 0, "quarantined": 0, "pending": pending}
     c.emit_lineage("START", "bronze", run_id, airflow_run_id, inputs=c.CDC_TOPICS, outputs=["bronze/cdc"])
     try:
         good, bad, now_ms = [], [], int(time.time() * 1000)
@@ -162,6 +163,7 @@ def _latest(topic):
 def silver(run_id, airflow_run_id):
     c.emit_lineage("START", "silver", run_id, airflow_run_id, inputs=["bronze/cdc"], outputs=[f"silver/{n}" for n in SILVER])
     try:
+        c.set_progress(inflight_bronze_version=c.table_version("bronze/cdc"))
         changed, total = False, 0
         for name, (topic, schema) in SILVER.items():
             rows = []

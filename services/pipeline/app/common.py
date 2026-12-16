@@ -207,5 +207,22 @@ def recent_lineage(limit):
     return [get_json(k) for k in reversed(keys[-limit:])]
 
 
+def get_progress():
+    return get_json("manifests/progress.json", {}) or {}
+
+
+def set_progress(**kw):
+    p = get_progress()
+    p.update(kw)
+    put_json("manifests/progress.json", p)
+
+
+def bronze_pending():
+    """Còn việc dở: bản bronze hiện tại chưa được công bố và cũng không bị chặn bởi contract (422)."""
+    v = table_version("bronze/cdc")
+    p = get_progress()
+    return v is not None and v not in (p.get("published_bronze_version"), p.get("blocked_bronze_version"))
+
+
 def new_run():
     return str(uuid.uuid4())

@@ -13,7 +13,8 @@ with DAG(
     start_date=datetime(2026, 1, 1),
     catchup=False,
     max_active_runs=1,
-    default_args={"retries": 2, "retry_delay": timedelta(seconds=15), "execution_timeout": timedelta(minutes=10)},
+    # Máy trống: LiteLLM/embedding có thể chưa sẵn khi chạy lần đầu -> docs_embed retry đủ dài (10 x 30 s) để Qdrant có đủ point sau ~5 phút.
+    default_args={"retries": 10, "retry_delay": timedelta(seconds=30), "execution_timeout": timedelta(minutes=10)},
     tags=["day28", "documents"],
 ) as dag:
     tasks = [PythonOperator(task_id=t, python_callable=(lambda n: lambda **c: call_step(n, **c))(t))

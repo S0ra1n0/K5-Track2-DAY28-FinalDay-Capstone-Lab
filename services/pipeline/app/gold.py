@@ -105,6 +105,7 @@ def publish(run_id, airflow_run_id):
                "published_at_epoch": pub_at, "cdc_delay_seconds": delay, "account_count": len(rows),
                "run_id": run_id, "airflow_run_id": airflow_run_id}
         c.put_json("manifests/latest.json", man)
+        c.set_progress(published_bronze_version=c.get_progress().get("inflight_bronze_version"))
         c.G_VERSION.set(v)
         c.G_PUBLISHED.set(pub_at)
     except Exception as e:

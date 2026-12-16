@@ -70,6 +70,7 @@ def contract_step(run_id, airflow_run_id):
     try:
         rep = run_contract("silver.yaml", tables, "contract", run_id, airflow_run_id)
     except c.ContractViolation as e:
+        c.set_progress(blocked_bronze_version=c.get_progress().get("inflight_bronze_version"))
         c.emit_lineage("FAIL", "contract", run_id, airflow_run_id, inputs=[f"silver/{n}" for n in names], error=e.message)
         raise
     c.emit_lineage("COMPLETE", "contract", run_id, airflow_run_id, inputs=[f"silver/{n}" for n in names],
