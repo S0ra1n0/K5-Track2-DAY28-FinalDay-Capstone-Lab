@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-01",
+  "title": "Điều kiện nâng hạn mức tín dụng",
+  "category": "credit",
+  "min_role": "viewer",
+  "content": "Khách hàng chỉ được đề nghị nâng hạn mức khi đáp ứng đủ các điều kiện sau: (1) có tối thiểu 3 đơn hàng đã thanh toán (trạng thái paid) trong 90 ngày gần nhất; (2) tài khoản ở trạng thái active; (3) không có yêu cầu nâng hạn mức nào đang ở trạng thái submitted; (4) cách lần nâng hạn mức gần nhất ít nhất 30 ngày. Mức nâng tối đa mỗi lần là 20% hạn mức hiện tại của khách, và hạn mức sau khi nâng không được vượt trần của phân khúc (xem DOC-CREDIT-02). Mỗi yêu cầu có giá trị đề nghị tối đa 5.000.000.000 VND."
+}

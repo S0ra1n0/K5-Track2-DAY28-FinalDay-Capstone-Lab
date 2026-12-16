@@ -1,0 +1,7 @@
+{
+  "id": "DOC-ORDER-05",
+  "title": "Báo cáo doanh thu theo vùng",
+  "category": "order",
+  "min_role": "viewer",
+  "content": "Khách hàng thuộc 8 vùng: Hà Nội, Hải Phòng, Đà Nẵng, Nghệ An, Khánh Hòa, TP.HCM, Bình Dương, Cần Thơ. Bảng gold region_summary tổng hợp theo vùng: số khách, tổng hạn mức, tổng doanh thu xác nhận và số yêu cầu đang mở. Số liệu lấy từ phiên bản Gold đã công bố gần nhất."
+}

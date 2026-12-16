@@ -1,0 +1,7 @@
+{
+  "id": "DOC-ORDER-01",
+  "title": "Vòng đời đơn hàng",
+  "category": "order",
+  "min_role": "viewer",
+  "content": "Đơn hàng ERP có ba trạng thái: draft (nháp), confirmed (đã xác nhận), paid (đã thanh toán). Luồng hợp lệ: draft sang confirmed sang paid. Đơn paid cũng đã đi qua bước xác nhận. Đơn draft chưa phát sinh doanh thu và không được tính vào các chỉ số doanh thu xác nhận."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "DOC-CREDIT-08",
+  "title": "Câu hỏi thường gặp về hạn mức",
+  "category": "credit",
+  "min_role": "viewer",
+  "content": "Hỏi: Hạn mức tối đa của doanh nghiệp vừa là bao nhiêu? Đáp: 2 tỷ đồng (phân khúc mid). Hỏi: Một lần được nâng bao nhiêu phần trăm? Đáp: tối đa 20% hạn mức hiện tại. Hỏi: Cần bao nhiêu đơn đã thanh toán? Đáp: ít nhất 3 đơn paid trong 90 ngày gần nhất. Hỏi: Gửi trùng yêu cầu có tạo hai dòng không? Đáp: không, nhờ idempotency_key (DOC-CREDIT-04)."
+}

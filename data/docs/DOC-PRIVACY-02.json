@@ -1,0 +1,7 @@
+{
+  "id": "DOC-PRIVACY-02",
+  "title": "Quyền theo vai trò",
+  "category": "privacy",
+  "min_role": "viewer",
+  "content": "viewer chỉ đọc CRM và tài liệu mức viewer; không đọc ERP, không tạo yêu cầu. analyst đọc CRM, ERP, Gold, tài liệu mức viewer và analyst, được lập và duyệt yêu cầu nâng hạn mức. admin có toàn bộ quyền của analyst và đọc tài liệu mức admin. Vai trò research chỉ đọc tài liệu."
+}

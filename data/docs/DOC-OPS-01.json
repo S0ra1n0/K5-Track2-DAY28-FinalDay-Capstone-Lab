@@ -1,0 +1,7 @@
+{
+  "id": "DOC-OPS-01",
+  "title": "Lịch chạy và DAG Airflow",
+  "category": "ops",
+  "min_role": "viewer",
+  "content": "Có hai DAG: pipeline chạy các bước bronze, silver, contract, gold, publish và docs_embed chạy nạp tài liệu vào Qdrant. Mỗi DAG chỉ cho một lượt chạy tại một thời điểm (max_active_runs=1). Task contract không retry khi nhận 422."
+}

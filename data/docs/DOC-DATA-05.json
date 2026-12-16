@@ -1,0 +1,7 @@
+{
+  "id": "DOC-DATA-05",
+  "title": "Quy trình xử lý sự cố quarantine",
+  "category": "data",
+  "min_role": "analyst",
+  "content": "Tài liệu nội bộ dành cho analyst. Khi contract bị 422: xem báo cáo trong contracts/, xác định kiểm tra nào rớt và dòng nào vào quarantine, sửa ở nguồn (không sửa tay Gold) rồi chạy lại DAG. Task Airflow của bước contract không retry khi gặp 422 vì lỗi dữ liệu không tự hết."
+}

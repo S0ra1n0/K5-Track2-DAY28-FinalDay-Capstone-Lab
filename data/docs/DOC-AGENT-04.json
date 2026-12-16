@@ -1,0 +1,7 @@
+{
+  "id": "DOC-AGENT-04",
+  "title": "Sandbox chạy Python",
+  "category": "agent",
+  "min_role": "viewer",
+  "content": "Công cụ run_python chạy mã trong sandbox không có mạng, giới hạn thời gian và bộ nhớ. Nếu mã cố gọi mạng, lệnh thất bại và trợ lý phải nói thật là không thể truy cập mạng."
+}

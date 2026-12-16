@@ -1,0 +1,7 @@
+{
+  "id": "DOC-VENDOR-03",
+  "title": "Nhà cung cấp: điều khoản thanh toán",
+  "category": "vendor",
+  "min_role": "viewer",
+  "content": "Thời hạn thanh toán chuẩn cho nhà cung cấp là 30 ngày kể từ ngày nhận hóa đơn hợp lệ. Thanh toán sớm trong 10 ngày được chiết khấu 1%."
+}

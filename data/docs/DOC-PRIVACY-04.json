@@ -1,0 +1,7 @@
+{
+  "id": "DOC-PRIVACY-04",
+  "title": "Quy trình xử lý yêu cầu truy cập dữ liệu",
+  "category": "privacy",
+  "min_role": "admin",
+  "content": "Tài liệu dành cho admin. Yêu cầu truy cập hoặc xóa dữ liệu từ khách hàng do admin tiếp nhận, xác minh danh tính, ghi nhật ký và hoàn tất trong 15 ngày làm việc."
+}

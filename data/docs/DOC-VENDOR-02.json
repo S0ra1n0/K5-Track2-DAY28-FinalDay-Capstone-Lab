@@ -1,0 +1,7 @@
+{
+  "id": "DOC-VENDOR-02",
+  "title": "Nhà cung cấp: tiêu chí đánh giá",
+  "category": "vendor",
+  "min_role": "viewer",
+  "content": "Nhà cung cấp được đánh giá hằng quý theo tỷ lệ giao đúng hạn (mục tiêu từ 95%), tỷ lệ hàng lỗi (dưới 1%) và thời gian phản hồi sự cố (dưới 4 giờ)."
+}

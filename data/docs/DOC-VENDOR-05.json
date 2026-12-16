@@ -1,0 +1,7 @@
+{
+  "id": "DOC-VENDOR-05",
+  "title": "Nhà cung cấp: bảo mật thông tin",
+  "category": "vendor",
+  "min_role": "viewer",
+  "content": "Nhà cung cấp ký thỏa thuận bảo mật và chỉ được truy cập dữ liệu tối thiểu cần thiết. Mọi truy cập đều được ghi nhật ký."
+}

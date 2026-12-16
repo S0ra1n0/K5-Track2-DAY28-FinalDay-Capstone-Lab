@@ -1,0 +1,7 @@
+{
+  "id": "DOC-ORDER-06",
+  "title": "Chu kỳ chốt doanh thu",
+  "category": "order",
+  "min_role": "analyst",
+  "content": "Tài liệu nội bộ dành cho analyst. Doanh thu được đối soát vào ngày làm việc cuối tháng. Chênh lệch giữa Gold và ERP trên 0,5% tổng doanh thu xác nhận phải được báo cho nhóm dữ liệu trong vòng 1 ngày làm việc để kiểm tra độ trễ CDC hoặc quarantine."
+}
