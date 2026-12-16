@@ -25,6 +25,11 @@ STEPS = {
 }
 
 
+for _s in STEPS:  # khởi tạo mọi step x outcome = 0 để rate() có chuỗi ngay từ đầu
+    for _o in ("ok", "contract_violation", "error"):
+        c.STEPS.labels(_s, _o)
+
+
 @app.on_event("startup")
 def _startup():
     if not TOKEN:
