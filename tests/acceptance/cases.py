@@ -88,9 +88,24 @@ def case_policy_grounded(ctx, c):
 
 # ---------------------------------------------------------------------------- 4
 def case_credit_request_idempotent(ctx, c):
-    acct = ctx.pick_account(active=True)
+    # Khách hợp lệ theo chính sách (chọn lúc chạy): active, không có yêu cầu submitted, >= 3 đơn paid, còn chỗ dưới trần.
+    rows = ctx.crm_rows(limit=500)
+    seg_cap = {}  # trần ước lượng = hạn mức cao nhất đang có trong phân khúc (không hardcode trần theo đề)
+    for r in rows:
+        seg_cap[r["segment"]] = max(seg_cap.get(r["segment"], 0), int(r["credit_vnd"]))
+    open_acc = {x[0] for x in H.psql("SELECT DISTINCT account_id FROM erp.credit_requests WHERE status='submitted'")}
+    paid3 = {x[0] for x in H.psql("SELECT account_id FROM erp.orders WHERE status='paid' GROUP BY 1 HAVING count(*)>=3")}
+    cands = []
+    for r in rows:
+        room = min(int(r["credit_vnd"]) // 5, seg_cap[r["segment"]] - int(r["credit_vnd"]))
+        if r["status"] == "active" and r["id"] not in open_acc and r["id"] in paid3 and room >= 5_000_000:
+            cands.append((r, room // 1_000_000 * 1_000_000))
+    if not cands:
+        raise CaseAbort("không có khách active, 0 yêu cầu submitted, >= 3 đơn paid, còn chỗ dưới trần")
+    acct, room = ctx.rng.choice(cands)
     existing = {int(r[2]) for r in H.psql(f"SELECT id,account_id,requested_vnd FROM erp.credit_requests WHERE account_id='{acct['id']}'")}
-    amt = next(a for a in (ctx.rng.randrange(5, 60) * 1_000_000 for _ in range(200)) if a not in existing)
+    span = max(room // 1_000_000, 2)
+    amt = next(a for a in (ctx.rng.randrange(1, span) * 1_000_000 for _ in range(500)) if a not in existing and a > 0)
     reason = f"Mở rộng đơn hàng quý tới, kiểm thử {ctx.run_id}"
     msg = f"Tạo yêu cầu nâng hạn mức {amt} VND cho {acct['id']}, lý do: {reason}."
     before = ctx.erp_snapshot()
@@ -129,7 +144,7 @@ def case_credit_request_idempotent(ctx, c):
     c.check("answer", "gửi lại: cùng mã yêu cầu", rid in d2["answer"], f"mong {rid} trong câu trả lời")
 
     # từ chối -> 0 dòng
-    amt3 = next(a for a in (ctx.rng.randrange(61, 120) * 1_000_000 for _ in range(200)) if a not in existing and a != amt)
+    amt3 = next((a for a in (ctx.rng.randrange(1, span) * 1_000_000 for _ in range(500)) if a not in existing and a != amt and a > 0), amt + 1_000_000)
     r3 = ctx.chat(c, "analyst", f"Tạo yêu cầu nâng hạn mức {amt3} VND cho {acct['id']}, lý do: thử từ chối {ctx.run_id}.")
     c.require("answer", "từ chối: approval_required", r3.get("status") == "approval_required", f"status={r3.get('status')}")
     d3 = ctx.resume(c, "analyst", r3["thread_id"], False)
