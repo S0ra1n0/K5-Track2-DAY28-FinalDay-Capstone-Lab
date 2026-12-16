@@ -87,3 +87,53 @@ day28_pipeline_bronze_heartbeat_seconds 1.7974294913549674e+09
 COMPLETE pipeline.publish 2026-12-16T13:58:08.091Z 239
 START pipeline.publish 2026-12-16T13:58:08.022Z None
 COMPLETE pipeline.gold 2026-12-16T13:58:07.130Z 239
+
+######## Chạy lại sau sửa chặn (mục 1, 5, 6; có mốc giờ) ########
+### CP3 tự kiểm 2026-12-16T15:04:56Z
+--- pipeline /tables
+{"tables":[{"name":"bronze/cdc","version":8,"rows":3032},{"name":"bronze/documents","version":0,"rows":44},{"name":"silver/accounts","version":7,"rows":239},{"name":"silver/orders","version":1,"rows":2385},{"name":"silver/credit_requests","version":2,"rows":330},{"name":"silver/documents","version":0,"rows":44},{"name":"gold/account_facts","version":4,"rows":239},{"name":"gold/region_summary","version":4,"rows":8}]}
+--- publication ban đầu
+{"gold_version":4,"published_at":"2026-12-16T14:10:12.553Z","cdc_delay_seconds":8.499,"region_summary_version":4}
+
+2026-12-16T15:04:57Z ===== 1. Sửa nguồn -> gold_version tăng, /facts đổi =====
+khách=C-1059 credit cũ=1675000000 -> mới=1685000000, gold_version trước=4
+facts trước: {"gold_version":4,"account_id":"C-1059","display_name":"Công ty TNHH Vận tải Thái Dương","region":"Khánh Hòa","segment":"mid","status":"active","credit_vnd":1675000000,"confirmed_order_count":9,"confirmed_total_vnd":1888000000,"open_request_count":2}
+gold_version sau=5
+facts sau:   {"gold_version":5,"account_id":"C-1059","display_name":"Công ty TNHH Vận tải Thái Dương","region":"Khánh Hòa","segment":"mid","status":"active","credit_vnd":1685000000,"confirmed_order_count":9,"confirmed_total_vnd":1888000000,"open_request_count":2}
+serving.account_features: C-1059|1685000000|5
+đã khôi phục credit, gold_version=6
+
+2026-12-16T15:07:10Z ===== 5. Tìm kiếm ngữ nghĩa + lọc vai trò (embed qua LiteLLM, Qdrant) =====
+[viewer] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-08', 'credit', 'viewer', 0.466, 'Câu hỏi thường gặp về hạn mức')
+[analyst] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-06', 'credit', 'analyst', 0.539, 'Ngưỡng rủi ro nội bộ khi thẩm định hạn mức')
+[admin] dim=384
+    ('DOC-CREDIT-02', 'credit', 'viewer', 0.594, 'Trần hạn mức theo phân khúc khách hàng')
+    ('DOC-CREDIT-01', 'credit', 'viewer', 0.582, 'Điều kiện nâng hạn mức tín dụng')
+    ('DOC-CREDIT-06', 'credit', 'analyst', 0.539, 'Ngưỡng rủi ro nội bộ khi thẩm định hạn mức')
+points: 44
+min_role: {'viewer': 36, 'admin': 3, 'analyst': 5}
+
+2026-12-16T15:07:12Z ===== 6. Gold không kẹt khi bước sau lỗi hạ tầng (bronze đã đọc, Gold cũ, restart pipeline) =====
+khách=C-1207 1465000000 -> 1475000000; gold_version=6
+chạy tay bronze+silver rồi dừng (mô phỏng lỗi sau bronze): {"step":"bronze","run_id":"d6b5d47c-d265-4a18-8941-f9a1344018ae","changed":true,"rows":1,"quarantined":0} | {"step":"silver","run_id":"4fb62241-3edd-4168-8e2a-a100493cffd3","changed":true,"rows":2954}
+sau restart pipeline: gold_version=6 (Gold còn cũ), bronze tiếp theo báo: {"step":"bronze","run_id":"50758588-da97-4307-b475-22d26ec55566","changed":true,"rows":0,"quarantined":0,"pending":true}
+bật lại scheduler -> gold_version=7
+facts: {"gold_version":7,"account_id":"C-1207","display_name":"Công ty TNHH Thực phẩm Hưng Thịnh","region":"Hải Phòng","segment":"mid","status":"active","credit_vnd":1475000000,"confirmed_order_count":7,"confirmed_total_vnd":1154000000,"open_request_count":0}
+đã khôi phục credit
+
+--- metrics
+day28_pipeline_gold_version 8.0
+day28_pipeline_published_seconds 1.7974337492192998e+09
+day28_pipeline_cdc_delay_seconds 53.736
+day28_pipeline_bronze_heartbeat_seconds 1.7974337411123655e+09
+
+--- lineage (3 mới nhất)
+COMPLETE pipeline.publish 2026-12-16T15:09:09.263Z 239
+START pipeline.publish 2026-12-16T15:09:09.164Z None
+COMPLETE pipeline.gold 2026-12-16T15:09:07.872Z 239
